@@ -246,7 +246,7 @@ header value is a {file:} reference to what mcp-headers.sh writes, never the cre
 {{- if $.Values.gateway.upstream -}}
 {{- /* the platform's public servers, always, each its own entry */ -}}
 {{- range $name, $server := ($.Values.mcp.catalog | default dict) -}}
-{{- if not (hasKey $out $name) -}}
+{{- if and $server (not (hasKey $out $name)) -}}
 {{- $_ := set $out $name (dict "type" "remote" "url" (printf "http://127.0.0.1:%v/mcp/public/%s" $.Values.tokenProxy.port $server) "enabled" true) -}}
 {{- end -}}
 {{- end -}}

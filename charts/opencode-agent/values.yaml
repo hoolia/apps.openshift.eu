@@ -256,7 +256,7 @@ mcp:
   # switch off. Kept so that values which set options keep rendering
   options: []
   # the platform's public servers: entry name to server, at <gateway>/mcp/public/<server>.
-  # <name>: null in values drops that entry
+  # <name>: "" in values drops that entry
   catalog:
     playwright: playwright
     firecrawl: firecrawl

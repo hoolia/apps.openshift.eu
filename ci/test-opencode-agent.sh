@@ -379,7 +379,7 @@ OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set t
 check "team server entry in the team namespace" 'json.loads(cfg()["opencode.json"])["mcp"]["t-playwright"]["url"] == "http://127.0.0.1:8099/mcp/acme-dev/t-playwright"'
 
 # leave out the Kubernetes MCP server and one public server
-OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set mcp.kubernetes.enabled=false --set mcp.catalog.playwright=null)
+OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set mcp.kubernetes.enabled=false --set mcp.catalog.playwright=)
 check "no kubernetes, no playwright" 'sorted(json.loads(cfg()["opencode.json"])["mcp"]) == ["firecrawl"]'
 
 # callers: the Agent annotation, only with both values set

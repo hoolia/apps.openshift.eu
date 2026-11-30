@@ -563,12 +563,9 @@
         "catalog": {
           "type": "object",
           "additionalProperties": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
-          "description": "the platform's public servers, always offered: entry name to server (path /mcp/public/<server>); <name>: null drops one"
+          "description": "the platform's public servers, always offered: entry name to server (path /mcp/public/<server>); an empty server drops that entry"
         },
         "kubernetes": {
           "type": "object",
