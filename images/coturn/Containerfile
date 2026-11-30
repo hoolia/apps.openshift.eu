@@ -1,9 +1,35 @@
-# AlmaLinux 10.2-20261027 minimal
-FROM quay.io/almalinuxorg/10-minimal@sha256:8ba381e5f1fab2b0f9561007ea8211567a0ab0b43ae27c8946f2a79095d2a13f
-COPY epel.repo /etc/yum.repos.d/epel.repo
-RUN microdnf -y upgrade \
-    && microdnf -y --setopt=install_weak_deps=0 install coturn-4.18.0-1.el10_3 \
+FROM registry.access.redhat.com/ubi10/ubi@sha256:87ceab8634a53a36c75a8ba7282f09f11c46ab3e8906db6c6d2b3cd2a7dc4f4e AS build
+RUN dnf -y upgrade \
+    && dnf -y --setopt=install_weak_deps=False install \
+      binutils ca-certificates curl diffutils findutils gcc libevent-devel make \
+      openssl-devel pkgconf-pkg-config tar gzip \
+    && dnf clean all
+WORKDIR /src
+COPY source-lock.txt ./
+RUN set -eu; \
+    while read -r name version sha256 url; do \
+      printf 'Source: %s %s\n' "$name" "$version"; \
+      mkdir -p "/src/$name"; \
+      curl --fail --location --show-error "$url" -o "/src/$name.tar.gz"; \
+      printf '%s  %s\n' "$sha256" "/src/$name.tar.gz" | sha256sum -c -; \
+      tar -xzf "/src/$name.tar.gz" --strip-components=1 -C "/src/$name"; \
+    done < /src/source-lock.txt
+COPY build.sh ./
+ENV PKG_CONFIG_PATH=/opt/coturn/lib/pkgconfig
+RUN /bin/sh /src/build.sh
+
+FROM registry.access.redhat.com/ubi10/ubi-minimal@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753
+RUN microdnf -y update \
+    && microdnf -y --setopt=install_weak_deps=0 install libevent openssl-libs \
     && microdnf clean all \
     && rm -rf /var/cache/yum /var/lib/dnf/repos
-USER 1001
+COPY --from=build /runtime/usr /usr
+COPY --from=build /runtime/opt/coturn/lib /opt/coturn/lib
+RUN /usr/bin/turnserver --version
+LABEL org.opencontainers.image.title="coturn" \
+      org.opencontainers.image.version="4.19.2" \
+      org.opencontainers.image.source="https://github.com/hoolia/apps.openshift.eu" \
+      org.opencontainers.image.licenses="BSD-3-Clause AND LGPL-2.1-or-later" \
+      eu.openshift.apps.coturn.revision="32d62f3be6180bd9e870e5d5bb4c047075b4627c"
+USER 1001:1001
 ENTRYPOINT ["/usr/bin/turnserver"]
