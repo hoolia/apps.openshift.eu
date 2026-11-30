@@ -378,4 +378,18 @@ render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set mcp-pla
 OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set team=dev --set tenant=acme --set mcp-playwright.enabled=true --set mcp-playwright.team=dev --set mcp-playwright.tenant=acme)
 check "team server entry in the team namespace" 'json.loads(cfg()["opencode.json"])["mcp"]["t-playwright"]["url"] == "http://127.0.0.1:8099/mcp/acme-dev/t-playwright"'
 
+# leave out the Kubernetes MCP server and one public server
+OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set mcp.kubernetes.enabled=false --set mcp.catalog.playwright=null)
+check "no kubernetes, no playwright" 'sorted(json.loads(cfg()["opencode.json"])["mcp"]) == ["firecrawl"]'
+
+# callers: the Agent annotation, only with both values set
+OUT=$(render "${BASE[@]}")
+check "no callers annotation by default" '"annotations" not in obj("Agent")["metadata"]'
+OUT=$(render "${BASE[@]}" --set-json 'a2a.callers=["c1/ns/a","c1/ns/b"]')
+check "no annotation without a name" '"annotations" not in obj("Agent")["metadata"]'
+OUT=$(render "${BASE[@]}" --set a2a.callersAnnotation=a2a.hoolia.eu/callers --set-json 'a2a.callers=["c1/ns/a","c1/ns/b"]')
+check "callers annotation" 'obj("Agent")["metadata"]["annotations"] == {"a2a.hoolia.eu/callers": "c1/ns/a,c1/ns/b"}'
+OUT=$(render "${BASE[@]}" --set a2a.callersAnnotation=a2a.hoolia.eu/callers --set-json 'a2a.callers=["ns/a"]')
+has "caller without a cluster" 'callers/0'
+
 [ $fail = 0 ] && echo "RESULT PASS" || { echo "RESULT FAIL"; exit 1; }
