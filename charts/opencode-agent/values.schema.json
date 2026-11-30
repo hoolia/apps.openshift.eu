@@ -229,6 +229,18 @@
               }
             }
           }
+        },
+        "callers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-.a-z0-9]*[a-z0-9])?$"
+          },
+          "description": "workloads that may call the agent through the gateway, <cluster>/<namespace>/<serviceaccount>, written into the Agent annotation a2a.callersAnnotation"
+        },
+        "callersAnnotation": {
+          "type": "string",
+          "description": "Agent annotation for a2a.callers, for example a2a.hoolia.eu/callers; empty: none"
         }
       }
     },
@@ -383,7 +395,9 @@
     "serviceAccount": {
       "type": "object",
       "properties": {
-        "clusterRole": {"type": "string"},
+        "clusterRole": {
+          "type": "string"
+        },
         "name": {
           "type": "string"
         }
@@ -551,7 +565,17 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "the platform's public servers, always offered: entry name to server (path /mcp/public/<server>)"
+          "description": "the platform's public servers, always offered: entry name to server (path /mcp/public/<server>); an empty server drops that entry"
+        },
+        "kubernetes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "description": "the local Kubernetes MCP server; enabled false: no kubernetes entry"
         }
       }
     },
