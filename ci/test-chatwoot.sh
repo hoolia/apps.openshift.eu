@@ -431,4 +431,12 @@ OUT=$(render "${CP[@]}" "${ODOO[@]}" --set secrets.odooApiKey=k --set odoo.panel
 check "scripts applied server-side" 'obj("ConfigMap", "chatwoot-scripts")["metadata"]["annotations"] == {"argocd.argoproj.io/sync-options": "ServerSideApply=true"}'
 check "every object fits a client-side apply or is applied server-side" 'len(json.dumps(obj("ConfigMap", "chatwoot-scripts"), separators=(",", ":"))) > 262144 and all(len(json.dumps(d, separators=(",", ":"))) < 200000 or "ServerSideApply=true" in d["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-options", "") for d in docs)'
 
+# sso.stripAuthorization: /api/ through the local proxy that drops Authorization
+OUT=$(render "${SSO[@]}")
+check "no strip proxy by default" '"--upstream=http://127.0.0.1:8084/api/" not in args() and not ctr("chatwoot-gate", "strip-authorization")'
+OUT=$(render "${SSO[@]}" --set sso.stripAuthorization.enabled=true)
+check "strip proxy upstream" '"--upstream=http://127.0.0.1:8084/api/" in args() and "--upstream=http://chatwoot-web:3000/" in args()'
+check "strip proxy drops Authorization, local only" 'all(x in ctr("chatwoot-gate", "strip-authorization")["command"][2] for x in ("proxy_set_header Authorization \"\";", "listen 127.0.0.1:8084;", "proxy_pass http://chatwoot-web:3000;")) and not ctr("chatwoot-gate", "strip-authorization").get("ports")'
+check "strip proxy restricted with writable tmp" 'ctr("chatwoot-gate", "strip-authorization")["securityContext"]["allowPrivilegeEscalation"] is False and any(v["name"] == "strip-authorization-tmp" and "emptyDir" in v for v in pod("chatwoot-gate")["volumes"])'
+
 [ $fail = 0 ] && echo "PASS charts/chatwoot render" || exit 1
