@@ -26,7 +26,9 @@ orders, subscriptions and tickets, read by the bridge from Odoo for exactly that
 the profile a quotation needs (name, company, VAT, phone, invoice address) with the fields
 Odoo lacks after "missing:"; phone and company the login passed fill a gap only. Any
 other visitor is not logged in, whatever address they type: the agent gets no name, no email
-and no record. The agent never reads Odoo itself on this path.
+and no record. The agent never reads Odoo itself on this path. With LOGIN_URL the note of a
+visitor who is not logged in names that link as the place to log in, so the agent gives the
+login of its own site and never has to describe the screen.
 
 With QUOTATIONS an answer of the bot's agent that holds "<QUOTE_MARKER> {json}" never
 reaches the visitor, none of it: the bridge passes the JSON object to Odoo (sale.order
@@ -156,6 +158,10 @@ class Config:
         except (KeyError, IndexError, ValueError) as e:
             raise ValueError("QUOTE_SENT_MESSAGE, QUOTE_REFUSED_MESSAGE or QUOTE_LEAD_MESSAGE: "
                              f"{e!r}") from None
+        # the link where a visitor who is not logged in logs in; empty: the note names none
+        self.login_url = env.get("LOGIN_URL", "").strip()
+        if self.login_url and not re.match(r"^https://[^\s\"<>]+$", self.login_url):
+            raise ValueError("LOGIN_URL must be an https URL without spaces")
         self.a2a_timeout = int(env.get("A2A_TIMEOUT", "300"))
         # the visitor as the Odoo user of the agent's MCP calls; without the key off
         self.visitor_key_file = env.get("VISITOR_KEY_FILE", "")
@@ -586,6 +592,15 @@ NOT_LOGGED_IN = ("[Bridge] The visitor is not logged in. You have no customer da
                  "own orders, invoices or tickets can log in on the website first.")
 
 
+def not_logged_in(login_url=""):
+    """The note on a visitor who is not logged in; login_url: the link where they log in."""
+    if not login_url:
+        return NOT_LOGGED_IN
+    return ("[Bridge] The visitor is not logged in. You have no customer data and must not claim "
+            "any: answer from public information only. A visitor who asks about their own "
+            f"orders, invoices or tickets can log in with this login link and ask again: {login_url}")
+
+
 class Bot:
     def __init__(self, config, credentials=None, records=None, quotations=None):
         self.config = config
@@ -696,7 +711,7 @@ class Bot:
         """The bridge's note on who writes, sent before each customer message."""
         email = verified_email(conv)
         if not email:
-            return NOT_LOGGED_IN
+            return not_logged_in(self.config.login_url)
         note = (f"[Bridge] The visitor is logged in as {email} (verified by the website login). "
                 "Use only the records below, and only for this customer.")
         return note + "\n" + (self.records.text(email) if self.records

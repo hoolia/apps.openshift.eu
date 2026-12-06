@@ -359,6 +359,11 @@ IDENT=("${WEBSITE[@]}" --set odoo.website.identity.enabled=true --set agentBot.e
 OUT=$(render "${IDENT[@]}" --set secrets.websiteIdentityKey=wk)
 check "identity: key to the job only" 'secret("chatwoot-website-identity", "website-identity-key") == "wk" and "chatwoot-website-identity" in refs(pod("chatwoot-prepare-1")) and not any("chatwoot-website-identity" in refs(pod(n)) for n in ("chatwoot-web", "chatwoot-worker", "chatwoot-agent-bridge", "chatwoot-odoo-bridge"))'
 check "identity: the bot asks its own agent" 'env("chatwoot-agent-bridge", "agent-bot")["BOT_A2A_URL"] == "https://a.example.com/www/" and env("chatwoot-agent-bridge", "agent-bot")["BOT_INBOXES"] == "Website"'
+check "login link: none by default" '"LOGIN_URL" not in env("chatwoot-agent-bridge", "agent-bot")'
+OUT=$(render "${IDENT[@]}" --set agentBot.loginUrl=https://site.example.com/?chat-login=1)
+check "login link: to the bridge" 'env("chatwoot-agent-bridge", "agent-bot")["LOGIN_URL"] == "https://site.example.com/?chat-login=1"'
+fails "login link over http" "loginUrl" "${IDENT[@]}" --set agentBot.loginUrl=http://site.example.com/
+OUT=$(render "${IDENT[@]}" --set secrets.websiteIdentityKey=wk)
 check "identity: records with the bridge key" 'env("chatwoot-agent-bridge", "agent-bot")["IDENTITY_RECORDS"] == "1" and env("chatwoot-agent-bridge", "agent-bot")["ODOO_URL"] == "https://odoo.example.org" and secret("chatwoot-agent-odoo", "odoo-api-key") == "k" and "chatwoot-agent-odoo" in refs(pod("chatwoot-agent-bridge"))'
 OUT=$(render "${IDENT[@]}" --set agentBot.quotations.enabled=true)
 check "quotations: lead message to the bridge" 'env("chatwoot-agent-bridge", "agent-bot")["QUOTATIONS"] == "1" and env("chatwoot-agent-bridge", "agent-bot")["QUOTE_LEAD_MESSAGE"] == "Thank you. We will send you a quotation at {email}." and "portal" not in env("chatwoot-agent-bridge", "agent-bot")["QUOTE_LEAD_MESSAGE"]'

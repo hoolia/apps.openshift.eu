@@ -675,6 +675,11 @@
         "agentUrl": {
           "type": "string",
           "description": "A2A address of the bot's own agent; empty: agent.url"
+        },
+        "loginUrl": {
+          "type": "string",
+          "pattern": "^(https://[^\\s\"<>]+)?$",
+          "description": "Link where a visitor who is not logged in logs in; the bridge's note names it. Empty: no link"
         }
       }
     },
