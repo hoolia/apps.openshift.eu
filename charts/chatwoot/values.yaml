@@ -163,13 +163,17 @@ sso:
     chatwootHours: 36
   # further oauth2-proxy flags
   extraArgs: []
-  # A workload admitted by its single sign-on token (--skip-jwt-bearer-tokens) also sends
-  # its Chatwoot access token. Chatwoot reads Authorization: Bearer before api_access_token
-  # and refuses the realm token (401). On: requests to /api/ pass a proxy in the gate pod
-  # that removes Authorization after oauth2-proxy has verified it.
-  stripAuthorization:
+  # A workload admitted by its single sign-on token (--skip-jwt-bearer-tokens) holds no
+  # Chatwoot token. On: requests to /api/ pass a proxy in the gate pod. For a request with
+  # Authorization it looks up the verified address in the token map, removes Authorization
+  # and any api_access_token the client sent, and sets api_access_token; an address without
+  # a token gets 403. A browser session passes unchanged, minus api_access_token.
+  tokenMap:
     enabled: false
-    image: registry.access.redhat.com/ubi9/nginx-124:1-1795335693
+    # Secret with a JSON object {"<address>": "<Chatwoot api_access_token>"}, for example
+    # from an ExternalSecret; a change applies without a restart
+    secretName: ""
+    secretKey: tokens.json
     resources:
       requests:
         cpu: 5m

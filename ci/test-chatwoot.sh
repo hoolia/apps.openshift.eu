@@ -440,12 +440,14 @@ OUT=$(render "${CP[@]}" "${ODOO[@]}" --set secrets.odooApiKey=k --set odoo.panel
 check "scripts applied server-side" 'obj("ConfigMap", "chatwoot-scripts")["metadata"]["annotations"] == {"argocd.argoproj.io/sync-options": "ServerSideApply=true"}'
 check "every object fits a client-side apply or is applied server-side" 'len(json.dumps(obj("ConfigMap", "chatwoot-scripts"), separators=(",", ":"))) > 262144 and all(len(json.dumps(d, separators=(",", ":"))) < 200000 or "ServerSideApply=true" in d["metadata"].get("annotations", {}).get("argocd.argoproj.io/sync-options", "") for d in docs)'
 
-# sso.stripAuthorization: /api/ through the local proxy that drops Authorization
+# sso.tokenMap: /api/ through the local proxy that sets a workload's Chatwoot token
 OUT=$(render "${SSO[@]}")
-check "no strip proxy by default" '"--upstream=http://127.0.0.1:8084/api/" not in args() and not ctr("chatwoot-gate", "strip-authorization")'
-OUT=$(render "${SSO[@]}" --set sso.stripAuthorization.enabled=true)
-check "strip proxy upstream" '"--upstream=http://127.0.0.1:8084/api/" in args() and "--upstream=http://chatwoot-web:3000/" in args()'
-check "strip proxy drops Authorization, local only" 'all(x in ctr("chatwoot-gate", "strip-authorization")["command"][2] for x in ("proxy_set_header Authorization \"\";", "listen 127.0.0.1:8084;", "proxy_pass http://chatwoot-web:3000;")) and not ctr("chatwoot-gate", "strip-authorization").get("ports")'
-check "strip proxy restricted with writable tmp" 'ctr("chatwoot-gate", "strip-authorization")["securityContext"]["allowPrivilegeEscalation"] is False and any(v["name"] == "strip-authorization-tmp" and "emptyDir" in v for v in pod("chatwoot-gate")["volumes"])'
+check "no token map by default" '"--upstream=http://127.0.0.1:8084/api/" not in args() and not ctr("chatwoot-gate", "token-map")'
+OUT=$(render "${SSO[@]}" --set sso.tokenMap.enabled=true --set sso.tokenMap.secretName=cw-tokens)
+check "token map upstream" '"--upstream=http://127.0.0.1:8084/api/" in args() and "--upstream=http://chatwoot-web:3000/" in args()'
+check "token map local only, restricted" 'ctr("chatwoot-gate", "token-map")["command"] == ["python3", "/scripts/token_map.py"] and not ctr("chatwoot-gate", "token-map").get("ports") and ctr("chatwoot-gate", "token-map")["securityContext"]["allowPrivilegeEscalation"] is False'
+check "token map reads the Secret" 'any(v["name"] == "token-map" and v["secret"]["secretName"] == "cw-tokens" for v in pod("chatwoot-gate")["volumes"]) and {e["name"]: e.get("value") for e in ctr("chatwoot-gate", "token-map")["env"]}["TOKEN_MAP_FILE"] == "/etc/chatwoot-token-map/tokens.json"'
+check "token map script shipped" '"token_map.py" in obj("ConfigMap", "chatwoot-scripts")["data"]'
+fails "token map needs a Secret" "sso.tokenMap.secretName is required" "${SSO[@]}" --set sso.tokenMap.enabled=true
 
 [ $fail = 0 ] && echo "PASS charts/chatwoot render" || exit 1

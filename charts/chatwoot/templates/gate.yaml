@@ -64,8 +64,8 @@ spec:
         - --http-address=0.0.0.0:4180
         - --reverse-proxy=true
         - --upstream=http://chatwoot-web:3000/
-        {{- if .Values.sso.stripAuthorization.enabled }}
-        # the API without the caller's Authorization, which oauth2-proxy has verified
+        {{- if .Values.sso.tokenMap.enabled }}
+        # the API through the token map: a workload's verified address becomes its Chatwoot token
         - --upstream=http://127.0.0.1:8084/api/
         {{- end }}
         # the dashboard's login page goes to the bridge
@@ -181,54 +181,36 @@ spec:
           periodSeconds: 15
         resources:
           {{- toYaml .Values.loginBridge.resources | nindent 10 }}
-      {{- if .Values.sso.stripAuthorization.enabled }}
-      - name: strip-authorization
-        image: {{ .Values.sso.stripAuthorization.image }}
-        # listens on 127.0.0.1 only: oauth2-proxy is its one client
-        command:
-        - /bin/sh
-        - -c
-        - |
-          cat > /tmp/nginx.conf <<'EOF'
-          worker_processes 1;
-          pid /tmp/nginx.pid;
-          error_log /dev/stderr warn;
-          events { worker_connections 256; }
-          http {
-            access_log off;
-            underscores_in_headers on;
-            client_body_temp_path /tmp/client_body;
-            proxy_temp_path /tmp/proxy;
-            fastcgi_temp_path /tmp/fastcgi;
-            uwsgi_temp_path /tmp/uwsgi;
-            scgi_temp_path /tmp/scgi;
-            client_max_body_size 40m;
-            server {
-              listen 127.0.0.1:8084;
-              location = /healthz { return 200 "ok\n"; }
-              location /api/ {
-                proxy_set_header Authorization "";
-                proxy_pass http://chatwoot-web:3000;
-                proxy_http_version 1.1;
-                proxy_read_timeout 330s;
-                proxy_request_buffering off;
-              }
-              location / { return 404; }
-            }
-          }
-          EOF
-          exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+      {{- if .Values.sso.tokenMap.enabled }}
+      - name: token-map
+        image: {{ .Values.loginBridge.image }}
+        command: ["python3", "/scripts/token_map.py"]
+        env:
+        - name: UPSTREAM_HOST
+          value: chatwoot-web
+        - name: UPSTREAM_PORT
+          value: "3000"
+        - name: LISTEN_PORT
+          value: "8084"
+        - name: TOKEN_MAP_FILE
+          value: /etc/chatwoot-token-map/{{ .Values.sso.tokenMap.secretKey }}
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        # no ports: it listens on 127.0.0.1 only, oauth2-proxy is its one client
         securityContext:
           {{- include "wrapper.restricted" . | nindent 10 }}
         volumeMounts:
-        - name: strip-authorization-tmp
-          mountPath: /tmp
+        - name: scripts
+          mountPath: /scripts
+        - name: token-map
+          mountPath: /etc/chatwoot-token-map
+          readOnly: true
         readinessProbe:
           exec:
-            command: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8084/healthz"]
+            command: ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8084/healthz', timeout=3)"]
           periodSeconds: 15
         resources:
-          {{- toYaml .Values.sso.stripAuthorization.resources | nindent 10 }}
+          {{- toYaml .Values.sso.tokenMap.resources | nindent 10 }}
       {{- end }}
       {{- if .Values.copilotPanel.enabled }}
       - name: agent-panel
@@ -327,9 +309,11 @@ spec:
           {{- toYaml .Values.odoo.bridge.resources | nindent 10 }}
       {{- end }}
       volumes:
-      {{- if .Values.sso.stripAuthorization.enabled }}
-      - name: strip-authorization-tmp
-        emptyDir: {}
+      {{- if .Values.sso.tokenMap.enabled }}
+      - name: token-map
+        secret:
+          secretName: {{ required "sso.tokenMap.secretName is required" .Values.sso.tokenMap.secretName }}
+          defaultMode: 0440
       {{- end }}
       {{- if and .Values.odoo.enabled .Values.odoo.panel.enabled }}
       - name: odoo-panel
