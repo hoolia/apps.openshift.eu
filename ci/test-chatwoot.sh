@@ -363,6 +363,10 @@ check "login link: none by default" '"LOGIN_URL" not in env("chatwoot-agent-brid
 OUT=$(render "${IDENT[@]}" --set agentBot.loginUrl=https://site.example.com/?chat-login=1)
 check "login link: to the bridge" 'env("chatwoot-agent-bridge", "agent-bot")["LOGIN_URL"] == "https://site.example.com/?chat-login=1"'
 fails "login link over http" "loginUrl" "${IDENT[@]}" --set agentBot.loginUrl=http://site.example.com/
+check "login links: none by default" '"LOGIN_URLS" not in env("chatwoot-agent-bridge", "agent-bot")'
+OUT=$(render "${IDENT[@]}" --set-json 'agentBot.loginUrls={"support.example.com":"https://support.example.com/?chat-login=1"}')
+check "login links: by host to the bridge" 'json.loads(env("chatwoot-agent-bridge", "agent-bot")["LOGIN_URLS"]) == {"support.example.com": "https://support.example.com/?chat-login=1"}'
+fails "login links over http" "loginUrls" "${IDENT[@]}" --set-json 'agentBot.loginUrls={"support.example.com":"http://support.example.com/"}'
 OUT=$(render "${IDENT[@]}" --set secrets.websiteIdentityKey=wk)
 check "identity: records with the bridge key" 'env("chatwoot-agent-bridge", "agent-bot")["IDENTITY_RECORDS"] == "1" and env("chatwoot-agent-bridge", "agent-bot")["ODOO_URL"] == "https://odoo.example.org" and secret("chatwoot-agent-odoo", "odoo-api-key") == "k" and "chatwoot-agent-odoo" in refs(pod("chatwoot-agent-bridge"))'
 OUT=$(render "${IDENT[@]}" --set agentBot.quotations.enabled=true)

@@ -28,7 +28,8 @@ Odoo lacks after "missing:"; phone and company the login passed fill a gap only.
 other visitor is not logged in, whatever address they type: the agent gets no name, no email
 and no record. The agent never reads Odoo itself on this path. With LOGIN_URL the note of a
 visitor who is not logged in names that link as the place to log in, so the agent gives the
-login of its own site and never has to describe the screen.
+login of its own site and never has to describe the screen; LOGIN_URLS ({host: link}) gives
+another link to a conversation that started on a page of that host.
 
 With QUOTATIONS an answer of the bot's agent that holds "<QUOTE_MARKER> {json}" never
 reaches the visitor, none of it: the bridge passes the JSON object to Odoo (sale.order
@@ -158,10 +159,23 @@ class Config:
         except (KeyError, IndexError, ValueError) as e:
             raise ValueError("QUOTE_SENT_MESSAGE, QUOTE_REFUSED_MESSAGE or QUOTE_LEAD_MESSAGE: "
                              f"{e!r}") from None
-        # the link where a visitor who is not logged in logs in; empty: the note names none
+        # the link where a visitor who is not logged in logs in; empty: the note names none.
+        # LOGIN_URLS: JSON {host: link} for the sites whose own login differs, by the host of
+        # the page the conversation started on
         self.login_url = env.get("LOGIN_URL", "").strip()
-        if self.login_url and not re.match(r"^https://[^\s\"<>]+$", self.login_url):
-            raise ValueError("LOGIN_URL must be an https URL without spaces")
+        try:
+            self.login_urls = json.loads(env.get("LOGIN_URLS", "") or "{}")
+        except ValueError:
+            raise ValueError("LOGIN_URLS must be a JSON object of host to link") from None
+        if not isinstance(self.login_urls, dict):
+            raise ValueError("LOGIN_URLS must be a JSON object of host to link")
+        for host, link in [("", self.login_url)] + list(self.login_urls.items()):
+            if host and not re.match(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$", str(host)):
+                raise ValueError(f"LOGIN_URLS: {host!r} is not a lower-case host name")
+            if (link or not host) and not re.match(r"^(https://[^\s\"<>]+)?$", str(link)):
+                raise ValueError("LOGIN_URL and LOGIN_URLS take https URLs without spaces")
+            if host and not link:
+                raise ValueError(f"LOGIN_URLS: {host!r} has no link")
         self.a2a_timeout = int(env.get("A2A_TIMEOUT", "300"))
         # the visitor as the Odoo user of the agent's MCP calls; without the key off
         self.visitor_key_file = env.get("VISITOR_KEY_FILE", "")
@@ -707,11 +721,23 @@ class Bot:
         return {VISITOR_HEADER: visitor_assertion(key, email, account, conv["id"], c.visitor_database,
                                                   c.a2a_timeout + 60)}
 
+    def login_link(self, conv):
+        """The login link of the site the conversation started on (LOGIN_URLS by the host of
+        the page, else LOGIN_URL). The page is the visitor's word, but it only picks one of
+        the configured links."""
+        c = self.config
+        page = str((conv.get("additional_attributes") or {}).get("referer") or "")
+        try:
+            host = (urllib.parse.urlsplit(page).hostname or "") if page else ""
+        except ValueError:
+            host = ""
+        return c.login_urls.get(host) or c.login_url
+
     def who(self, conv):
         """The bridge's note on who writes, sent before each customer message."""
         email = verified_email(conv)
         if not email:
-            return not_logged_in(self.config.login_url)
+            return not_logged_in(self.login_link(conv))
         note = (f"[Bridge] The visitor is logged in as {email} (verified by the website login). "
                 "Use only the records below, and only for this customer.")
         return note + "\n" + (self.records.text(email) if self.records

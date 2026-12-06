@@ -465,6 +465,9 @@ agentBot:
   # widget; the bridge's note on such a visitor names it, so the agent can give it. Empty:
   # the note names no link
   loginUrl: ""
+  # host: https link, for a site whose own login differs; a conversation that started on a
+  # page of that host gets its link instead of loginUrl
+  loginUrls: {}
   # what the agent reads before the first message of each conversation
   instructions: >-
     You answer a customer in a support chat. Reply with the message for the customer only,

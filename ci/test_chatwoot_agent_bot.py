@@ -186,6 +186,24 @@ class BotTest(Base):
             with self.assertRaises(ValueError):
                 agent_bot.Config({**self.env, "LOGIN_URL": bad})
         self.assertEqual(agent_bot.Config({**self.env, "LOGIN_URL": " "}).login_url, "")
+        for bad in ('{"Support.Example.com": "https://s.example.com/"}', '{"s.example.com": "http://s.example.com/"}',
+                    '{"s.example.com": ""}', '["https://s.example.com/"]', "not json"):
+            with self.assertRaises(ValueError):
+                agent_bot.Config({**self.env, "LOGIN_URLS": bad})
+
+    def test_login_url_of_the_site_the_chat_started_on(self):
+        bot = self.bot(LOGIN_URL="https://www.example.com/?chat-login=1",
+                       LOGIN_URLS=json.dumps({"support.example.com": "https://support.example.com/?chat-login=1"}))
+
+        def note(referer):
+            e = event()
+            if referer is not None:
+                e["conversation"]["additional_attributes"] = {"referer": referer}
+            return bot.who(e["conversation"])
+        self.assertIn("ask again: https://support.example.com/?chat-login=1", note("https://support.example.com/"))
+        # any other page, no page, or a page that is no URL: the default link
+        for referer in ("https://www.example.com/pricing/", "https://evil.example.net/", "", None, "http://[::1"):
+            self.assertIn("ask again: https://www.example.com/?chat-login=1", note(referer))
 
     def test_signed_context_survives_a_restart(self):
         self.bot().handle(event("And the invoice?", attrs={"a2a_context_id": signed_context(7, "ctx-old")}))

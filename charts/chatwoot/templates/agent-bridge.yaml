@@ -87,6 +87,11 @@ spec:
         - name: LOGIN_URL
           value: {{ . | quote }}
         {{- end }}
+        {{- with .Values.agentBot.loginUrls }}
+        # the login link of each site whose own login differs, by host of the chat's page
+        - name: LOGIN_URLS
+          value: {{ toJson . | quote }}
+        {{- end }}
         {{- if include "wrapper.botRecords" . }}
         # the own Odoo records of a customer the website verified, read by the bridge
         - name: IDENTITY_RECORDS

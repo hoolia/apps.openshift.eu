@@ -680,6 +680,12 @@
           "type": "string",
           "pattern": "^(https://[^\\s\"<>]+)?$",
           "description": "Link where a visitor who is not logged in logs in; the bridge's note names it. Empty: no link"
+        },
+        "loginUrls": {
+          "type": "object",
+          "description": "Host of a site whose own login differs: its https login link, for conversations that started on that host",
+          "propertyNames": {"pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"},
+          "additionalProperties": {"type": "string", "pattern": "^https://[^\\s\"<>]+$"}
         }
       }
     },
