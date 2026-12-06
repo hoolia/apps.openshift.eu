@@ -110,6 +110,10 @@ spec:
           secretKeyRef:
             name: {{ $name }}-server-password
             key: password
+      # Seconds the adapter waits for one OpenCode run; a subagent with web research
+      # takes minutes, and the adapter's own default is 120
+      - name: OPENCODE_TIMEOUT
+        value: {{ .Values.a2a.timeout | quote }}
       - name: HOME
         value: /tmp
       volumeMounts:
@@ -366,8 +370,16 @@ spec:
           items:
           - key: password
             path: password
-      # The agent's own credential for the gateway, renewed by the kubelet
+      # The agent's own credential for the gateway: the key token of gateway.tokenSecret,
+      # else the ServiceAccount token, renewed by the kubelet
       - name: api-token
+        {{- if .Values.gateway.tokenSecret }}
+        secret:
+          secretName: {{ .Values.gateway.tokenSecret }}
+          items:
+          - key: token
+            path: token
+        {{- else }}
         projected:
           sources:
           - serviceAccountToken:
@@ -376,6 +388,7 @@ spec:
               {{- end }}
               expirationSeconds: 3600
               path: token
+        {{- end }}
       {{- with .Values.tokenProxy.agentToken }}
       {{- if .tokenUrl }}
       # Proves the agent's identity to the OpenID Connect provider; short-lived as it asks

@@ -107,6 +107,13 @@ equal to key `client-secret` of Secret `chatwoot-oauth`. Its client id is the ho
 unless `sso.clientId` is set. The bridge never logs in an address under `.invalid` or a
 super admin: Chatwoot's Platform API refuses those in this chart.
 
+A workload calls the API through the gate with its single sign-on token as
+`Authorization: Bearer` (oauth2-proxy `--skip-jwt-bearer-tokens`, in `sso.extraArgs`) and
+its own Chatwoot access token as `api_access_token`. Chatwoot reads `Authorization` first
+and refuses the realm token with 401. With `sso.stripAuthorization.enabled`, oauth2-proxy
+sends `/api/` to a proxy in its own pod (127.0.0.1:8084), which removes `Authorization`
+after oauth2-proxy has verified it; Chatwoot then authorizes the access token.
+
 ### Customer page
 
 With `sso.public.customerPage.enabled`, `GET /` of the host is a page for customers instead

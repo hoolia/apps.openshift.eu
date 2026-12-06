@@ -26,6 +26,8 @@ helm install searxng grncloud/searxng
 - `mcp.ingressNamespaces` (default: empty): label selectors of the namespaces that may call the tools besides the own one, for example the gateway's.
 - `mcp.serviceLabels`, `mcp.podLabels`, `mcp.extraEnv`, `mcp.resources`: further settings of the tool server.
 - `mcp.extraEgressExceptCidrs` (default: empty): your own public ranges, which `web_url_read` must not reach.
+- `networkPolicy.enabled` (default: true): SearXNG admits its tool server (and the router with `route.enabled`) only.
+- `networkPolicy.extraFrom` (default: empty): further NetworkPolicy peers (`podSelector`, `namespaceSelector`) admitted to SearXNG's port, for example jobs of the own project that call the JSON API without the tools.
 
 A tool that renders the chart without access to the cluster, such as Argo CD, generates a new secret key on every render: set `secrets.secretKey` there, or use `secrets.type=externalSecret`.
 

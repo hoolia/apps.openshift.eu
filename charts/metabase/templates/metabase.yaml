@@ -1,6 +1,7 @@
 {{- $proxy := .Values.oauthProxy }}
 {{- $port := ternary 4180 3000 $proxy.enabled }}
 {{- $groups := and $proxy.allowedGroups $proxy.loginClusterRole }}
+{{- $api := and $proxy.enabled $proxy.apiFrom }}
 {{- if and $proxy.enabled $proxy.allowedGroups (not $proxy.loginClusterRole) }}
 {{- fail "oauthProxy.loginClusterRole is required with oauthProxy.allowedGroups" }}
 {{- end }}
@@ -65,6 +66,14 @@ spec:
     ports:
     - protocol: TCP
       port: 4180
+  {{- with $api }}
+  # API clients past the login proxy (oauthProxy.apiFrom); Metabase checks their API key
+  - from:
+    {{- toYaml . | nindent 4 }}
+    ports:
+    - protocol: TCP
+      port: 3000
+  {{- end }}
 ---
 {{- end }}
 apiVersion: apps/v1
@@ -105,7 +114,7 @@ spec:
         image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         env:
-        {{- if $proxy.enabled }}
+        {{- if and $proxy.enabled (not $api) }}
         # only the login proxy in this pod reaches Metabase
         - name: MB_JETTY_HOST
           value: 127.0.0.1
@@ -156,6 +165,11 @@ spec:
         {{- if not $proxy.enabled }}
         ports:
         - name: http
+          containerPort: 3000
+          protocol: TCP
+        {{- else if $api }}
+        ports:
+        - name: api
           containerPort: 3000
           protocol: TCP
         {{- end }}
@@ -247,6 +261,13 @@ spec:
     port: {{ $port }}
     targetPort: http
     protocol: TCP
+  {{- if $api }}
+  # the Metabase API past the login proxy, for the peers of oauthProxy.apiFrom
+  - name: api
+    port: 3000
+    targetPort: api
+    protocol: TCP
+  {{- end }}
 ---
 apiVersion: route.openshift.io/v1
 kind: Route

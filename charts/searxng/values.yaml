@@ -119,3 +119,7 @@ networkPolicy:
   # SearXNG takes calls from its MCP server (and the router with route.enabled) only; the
   # MCP server from the own project and mcp.ingressNamespaces
   enabled: true
+  # further NetworkPolicy peers (podSelector, namespaceSelector) admitted to SearXNG's
+  # port, for example jobs of the own project that call the JSON API:
+  # - podSelector: {matchLabels: {app.kubernetes.io/name: marketing-jobs}}
+  extraFrom: []

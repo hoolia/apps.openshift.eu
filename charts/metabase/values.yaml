@@ -44,6 +44,11 @@ oauthProxy:
   allowedGroups: []
   # ClusterRole that grants verb login on services/proxy, bound to allowedGroups
   loginClusterRole: ""
+  # NetworkPolicy peers (each a podSelector and/or namespaceSelector) that call the
+  # Metabase API with an API key on port 3000 of the Service, past the login proxy, such
+  # as a test job in the cluster. Metabase then listens on the pod address; only these
+  # peers and the login proxy reach it. Empty: Metabase listens on loopback only
+  apiFrom: []
   # CPU and memory of the login proxy
   resources:
     requests:

@@ -48,6 +48,14 @@ check proxy "obj('Service')['spec']['ports'][0]['port'] == 4180 and pod()['servi
 check proxy "'\"verb\":\"get\"' in ' '.join(ctr('oauth-proxy')['args']) and not objs('RoleBinding')"
 check proxy "obj('NetworkPolicy', 'metabase')['spec']['ingress'][0]['ports'] == [{'protocol': 'TCP', 'port': 4180}]"
 
+OUT=$(render --set oauthProxy.enabled=true --set 'oauthProxy.apiFrom[0].podSelector.matchLabels.app=e2e')
+check apiFrom "env('metabase')['MB_JETTY_HOST'] == '0.0.0.0' and ctr('metabase')['ports'] == [{'name': 'api', 'containerPort': 3000, 'protocol': 'TCP'}]"
+check apiFrom "[(p['name'], p['port']) for p in obj('Service')['spec']['ports']] == [('http', 4180), ('api', 3000)]"
+check apiFrom "obj('NetworkPolicy', 'metabase')['spec']['ingress'][1] == {'from': [{'podSelector': {'matchLabels': {'app': 'e2e'}}}], 'ports': [{'protocol': 'TCP', 'port': 3000}]}"
+check apiFrom "len(obj('NetworkPolicy', 'metabase')['spec']['ingress']) == 2 and obj('Route')['spec']['port'] == {'targetPort': 'http'}"
+OUT=$(render --set oauthProxy.enabled=true)
+check proxy-no-api "len(obj('NetworkPolicy', 'metabase')['spec']['ingress']) == 1 and len(obj('Service')['spec']['ports']) == 1 and 'ports' not in ctr('metabase')"
+
 OUT=$(render --set oauthProxy.enabled=true --set 'oauthProxy.allowedGroups={a,b}' --set oauthProxy.loginClusterRole=login)
 check groups "[s['name'] for s in obj('RoleBinding', 'metabase-app-login')['subjects']] == ['a', 'b']"
 check groups "obj('RoleBinding')['roleRef']['name'] == 'login'"
