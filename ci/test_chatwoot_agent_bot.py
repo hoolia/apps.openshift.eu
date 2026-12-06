@@ -174,6 +174,37 @@ class BotTest(Base):
         self.assertEqual(msg["contextId"], "ctx-1")
         self.assertEqual(msg["parts"][0]["text"], agent_bot.NOT_LOGGED_IN + "\n\nvisitor message: And the invoice?")
 
+    def test_login_url_in_the_note_of_a_visitor_not_logged_in(self):
+        self.bot(LOGIN_URL="https://site.example.com/?chat-login=1").handle(event())
+        text = self.state["a2a"][0][0]["params"]["message"]["parts"][0]["text"]
+        self.assertIn("[Bridge] The visitor is not logged in.", text)
+        self.assertIn("log in with this login link and ask again: https://site.example.com/?chat-login=1", text)
+        self.assertNotIn(agent_bot.NOT_LOGGED_IN, text)
+
+    def test_login_url_must_be_https(self):
+        for bad in ("http://site.example.com/", "https://site.example.com/a b", "javascript:alert(1)"):
+            with self.assertRaises(ValueError):
+                agent_bot.Config({**self.env, "LOGIN_URL": bad})
+        self.assertEqual(agent_bot.Config({**self.env, "LOGIN_URL": " "}).login_url, "")
+        for bad in ('{"Support.Example.com": "https://s.example.com/"}', '{"s.example.com": "http://s.example.com/"}',
+                    '{"s.example.com": ""}', '["https://s.example.com/"]', "not json"):
+            with self.assertRaises(ValueError):
+                agent_bot.Config({**self.env, "LOGIN_URLS": bad})
+
+    def test_login_url_of_the_site_the_chat_started_on(self):
+        bot = self.bot(LOGIN_URL="https://www.example.com/?chat-login=1",
+                       LOGIN_URLS=json.dumps({"support.example.com": "https://support.example.com/?chat-login=1"}))
+
+        def note(referer):
+            e = event()
+            if referer is not None:
+                e["conversation"]["additional_attributes"] = {"referer": referer}
+            return bot.who(e["conversation"])
+        self.assertIn("ask again: https://support.example.com/?chat-login=1", note("https://support.example.com/"))
+        # any other page, no page, or a page that is no URL: the default link
+        for referer in ("https://www.example.com/pricing/", "https://evil.example.net/", "", None, "http://[::1"):
+            self.assertIn("ask again: https://www.example.com/?chat-login=1", note(referer))
+
     def test_signed_context_survives_a_restart(self):
         self.bot().handle(event("And the invoice?", attrs={"a2a_context_id": signed_context(7, "ctx-old")}))
         self.assertEqual(self.state["a2a"][0][0]["params"]["message"]["contextId"], "ctx-old")

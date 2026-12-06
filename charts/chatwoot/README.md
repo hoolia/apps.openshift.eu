@@ -249,6 +249,15 @@ window.$chatwoot.setUser(email, { email: email, name: name, identifier_hash: has
 
 - Any other visitor is not logged in, whatever address they type in the pre-chat form or
   the chat: the agent gets no name, no email and no record of them.
+- `agentBot.loginUrl` is the https link where such a visitor logs in on the site that embeds
+  the widget. The note on a visitor who is not logged in names it, so the agent can give
+  the visitor the login of that site instead of describing the screen. Each site sets its
+  own link; empty, the note names none.
+- One installation can serve several sites, such as a website and the customer page.
+  `agentBot.loginUrls` maps the host of such a site to its own login link. A conversation
+  that started on a page of that host gets that link; any other conversation gets
+  `agentBot.loginUrl`. The page is the browser's word, so it only chooses between the
+  configured links.
 - With `odoo.website.identity.records` the note of a logged-in customer holds that
   customer's own partner (the one company whose contact has exactly that email), sale
   orders, subscriptions and helpdesk tickets, read by the bridge with `secrets.odooApiKey`

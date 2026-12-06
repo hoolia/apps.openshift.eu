@@ -474,6 +474,13 @@ agentBot:
   # the bridge tells it whether the visitor is a customer the website verified
   # (odoo.website.identity), and with whose records
   agentUrl: ""
+  # https link where a visitor who is not logged in logs in on the site that embeds the
+  # widget; the bridge's note on such a visitor names it, so the agent can give it. Empty:
+  # the note names no link
+  loginUrl: ""
+  # host: https link, for a site whose own login differs; a conversation that started on a
+  # page of that host gets its link instead of loginUrl
+  loginUrls: {}
   # what the agent reads before the first message of each conversation
   instructions: >-
     You answer a customer in a support chat. Reply with the message for the customer only,

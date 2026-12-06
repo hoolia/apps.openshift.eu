@@ -82,6 +82,16 @@ spec:
           value: {{ .Values.agentBot.agentUrl | quote }}
         - name: BOT_INBOXES
           value: {{ join "," .Values.agentBot.inboxes | quote }}
+        {{- with .Values.agentBot.loginUrl }}
+        # where a visitor who is not logged in logs in; named in the bridge's note
+        - name: LOGIN_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.agentBot.loginUrls }}
+        # the login link of each site whose own login differs, by host of the chat's page
+        - name: LOGIN_URLS
+          value: {{ toJson . | quote }}
+        {{- end }}
         {{- if include "wrapper.botRecords" . }}
         # the own Odoo records of a customer the website verified, read by the bridge
         - name: IDENTITY_RECORDS
