@@ -19,7 +19,8 @@
         "enabled": {"type": "boolean", "title": "OpenShift login", "description": "Log in through the cluster before Metabase"},
         "image": {"type": "string"},
         "allowedGroups": {"type": "array", "items": {"type": "string"}, "title": "Groups that may log in"},
-        "loginClusterRole": {"type": "string"}
+        "loginClusterRole": {"type": "string"},
+        "apiFrom": {"type": "array", "items": {"type": "object"}, "description": "NetworkPolicy peers that call the Metabase API past the login proxy"}
       }
     },
     "database": {

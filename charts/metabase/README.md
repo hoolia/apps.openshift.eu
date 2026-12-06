@@ -23,6 +23,7 @@ the browser.
 | `route.hostname` | empty | Hostname. Empty: OpenShift assigns one. Also Metabase's site URL. |
 | `oauthProxy.enabled` | `false` | OpenShift login before Metabase. |
 | `oauthProxy.allowedGroups` | empty | Groups that pass the login. Empty: who may view this project's Services. |
+| `oauthProxy.apiFrom` | empty | NetworkPolicy peers that call the Metabase API with an API key on Service port 3000, past the login proxy. |
 | `oauthProxy.loginClusterRole` | empty | ClusterRole with verb `login` on `services/proxy`, bound to the groups; required with `allowedGroups`. |
 | `database.instances` | `1` | PostgreSQL instances. `2` adds a standby. |
 | `database.size` | `5Gi` | Size of the database volume of each instance. |
@@ -45,6 +46,7 @@ Argo CD, generates a new value on every render: set `secrets.encryptionKey` and
 ## How to login
 
 - **Single sign-on**: with `oauthProxy.enabled` the OpenShift login comes first; Metabase OSS then asks for its own account.
+- **API clients in the cluster**: a workload has no OpenShift login session. With `oauthProxy.apiFrom`, the peers listed there reach Metabase on Service port `api` (3000) and authenticate with a Metabase API key (`x-api-key`); the NetworkPolicy admits no one else on that port.
 - **Admin user**: Metabase has no default password. The first visitor of the site creates the admin account.
 
 ## Delivery instructions
