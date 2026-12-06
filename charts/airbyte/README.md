@@ -88,6 +88,11 @@ per connector with `global.jobs.resources`.
   are its connections; add the Secret and upgrade, or rerun the job.
 - Objects are matched by name. An entry removed from values stays in Airbyte; delete it
   in the UI.
+- A source or destination bound to another definition than its `definition` names is
+  parked: renamed to `<name>-stale-definition`, its connections renamed the same way and
+  set inactive. The declared one and its connections are then created, and their first
+  sync reads every declared stream. Delete the parked objects in the UI once the new
+  connection syncs.
 - The Job `<release>-config` prints what it created, updated and skipped.
 
 ### MCP server
