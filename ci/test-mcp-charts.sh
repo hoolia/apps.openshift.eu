@@ -42,6 +42,14 @@ check searxng-values "env('t-mcp', 'mcp', 'MCP_HTTP_ALLOWED_HOSTS')[0].endswith(
 check searxng-values "obj('Service', 't-mcp')['metadata']['annotations']['agentgateway.dev/mcp-target-name'] == 'web'"
 OUT=$(render searxng --set mcp.enabled=false --set secrets.existingSecret=mine)
 check searxng-nomcp "not obj('Deployment', 't-mcp') and not objs('Secret')"
+# further clients of the JSON API: added after the tool server, never instead of it
+OUT=$(render searxng)
+check searxng-np-default "len(obj('NetworkPolicy', 't')['spec']['ingress'][0]['from']) == 1"
+OUT=$(render searxng --set-json 'networkPolicy.extraFrom=[{"podSelector":{"matchLabels":{"app.kubernetes.io/name":"jobs"}}}]')
+check searxng-np-extra "obj('NetworkPolicy', 't')['spec']['ingress'][0]['from'][1] == {'podSelector': {'matchLabels': {'app.kubernetes.io/name': 'jobs'}}}"
+check searxng-np-extra "obj('NetworkPolicy', 't')['spec']['ingress'][0]['from'][0]['podSelector']['matchLabels']['app.kubernetes.io/name'] == 'searxng-mcp'"
+OUT=$(render searxng --set-json 'networkPolicy.extraFrom=[{"ipBlock":{"cidr":"0.0.0.0/0"}}]')
+echo "$OUT" | grep -q "values don't meet the specifications" || { echo "FAIL searxng-np-ipblock: an ipBlock peer rendered"; fail=1; }
 
 # mcp-gsc: SSE behind its own backend; nothing reaches agents without a key source
 OUT=$(render mcp-gsc)

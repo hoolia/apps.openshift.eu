@@ -74,10 +74,17 @@ gateway:
   upstream: ""
   # audience of the agent's ServiceAccount token. Empty: the host of upstream
   audience: ""
+  # Secret in the release namespace whose key token the token proxy sends instead of the
+  # ServiceAccount token, for a gateway that does not trust this cluster's tokens (an API
+  # key). Empty: the ServiceAccount token
+  tokenSecret: ""
 
 a2a:
   # namespace of the gateway's HTTPRoutes that publish A2A. Empty: none
   gatewayNamespace: ""
+  # seconds the adapter waits for one OpenCode run (OPENCODE_TIMEOUT); a subagent with
+  # web research takes minutes
+  timeout: 1500
   # inbound Host header allowlist (A2A_ALLOWED_HOSTS); empty disables the check
   allowedHosts: []
   # Agent Card base URL. Empty: the in-cluster Service URL

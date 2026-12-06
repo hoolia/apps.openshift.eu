@@ -144,6 +144,11 @@
         },
         "audience": {
           "type": "string"
+        },
+        "tokenSecret": {
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([-.a-z0-9]{0,251}[a-z0-9])?$",
+          "description": "Secret whose key token the token proxy sends instead of the ServiceAccount token; empty: the ServiceAccount token"
         }
       }
     },
@@ -152,6 +157,11 @@
       "properties": {
         "gatewayNamespace": {
           "type": "string"
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "seconds the adapter waits for one OpenCode run (OPENCODE_TIMEOUT)"
         },
         "allowedHosts": {
           "type": "array",
