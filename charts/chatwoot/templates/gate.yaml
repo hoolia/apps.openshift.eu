@@ -64,6 +64,10 @@ spec:
         - --http-address=0.0.0.0:4180
         - --reverse-proxy=true
         - --upstream=http://chatwoot-web:3000/
+        {{- if .Values.sso.stripAuthorization.enabled }}
+        # the API without the caller's Authorization, which oauth2-proxy has verified
+        - --upstream=http://127.0.0.1:8084/api/
+        {{- end }}
         # the dashboard's login page goes to the bridge
         - --upstream=http://127.0.0.1:8081/app/login
         {{- if .Values.copilotPanel.enabled }}
@@ -177,6 +181,55 @@ spec:
           periodSeconds: 15
         resources:
           {{- toYaml .Values.loginBridge.resources | nindent 10 }}
+      {{- if .Values.sso.stripAuthorization.enabled }}
+      - name: strip-authorization
+        image: {{ .Values.sso.stripAuthorization.image }}
+        # listens on 127.0.0.1 only: oauth2-proxy is its one client
+        command:
+        - /bin/sh
+        - -c
+        - |
+          cat > /tmp/nginx.conf <<'EOF'
+          worker_processes 1;
+          pid /tmp/nginx.pid;
+          error_log /dev/stderr warn;
+          events { worker_connections 256; }
+          http {
+            access_log off;
+            underscores_in_headers on;
+            client_body_temp_path /tmp/client_body;
+            proxy_temp_path /tmp/proxy;
+            fastcgi_temp_path /tmp/fastcgi;
+            uwsgi_temp_path /tmp/uwsgi;
+            scgi_temp_path /tmp/scgi;
+            client_max_body_size 40m;
+            server {
+              listen 127.0.0.1:8084;
+              location = /healthz { return 200 "ok\n"; }
+              location /api/ {
+                proxy_set_header Authorization "";
+                proxy_pass http://chatwoot-web:3000;
+                proxy_http_version 1.1;
+                proxy_read_timeout 330s;
+                proxy_request_buffering off;
+              }
+              location / { return 404; }
+            }
+          }
+          EOF
+          exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+        securityContext:
+          {{- include "wrapper.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: strip-authorization-tmp
+          mountPath: /tmp
+        readinessProbe:
+          exec:
+            command: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8084/healthz"]
+          periodSeconds: 15
+        resources:
+          {{- toYaml .Values.sso.stripAuthorization.resources | nindent 10 }}
+      {{- end }}
       {{- if .Values.copilotPanel.enabled }}
       - name: agent-panel
         image: {{ .Values.agentBridge.image }}
@@ -274,6 +327,10 @@ spec:
           {{- toYaml .Values.odoo.bridge.resources | nindent 10 }}
       {{- end }}
       volumes:
+      {{- if .Values.sso.stripAuthorization.enabled }}
+      - name: strip-authorization-tmp
+        emptyDir: {}
+      {{- end }}
       {{- if and .Values.odoo.enabled .Values.odoo.panel.enabled }}
       - name: odoo-panel
         secret:

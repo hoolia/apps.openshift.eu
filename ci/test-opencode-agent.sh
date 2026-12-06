@@ -183,6 +183,19 @@ OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com:8443/v1
 check "audience override" 'vol("api-token")["projected"]["sources"][0]["serviceAccountToken"]["audience"] == "other"'
 OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com:8443/v1)
 check "audience port" 'vol("api-token")["projected"]["sources"][0]["serviceAccountToken"]["audience"] == "api.example.com"'
+# a key Secret instead of the ServiceAccount token, same file for the token proxy
+OUT=$(render "${BASE[@]}" --set gateway.upstream=https://api.example.com --set gateway.tokenSecret=gw-key)
+check "token secret" 'vol("api-token") == {"name": "api-token", "secret": {"secretName": "gw-key", "items": [{"key": "token", "path": "token"}]}}'
+check "token secret file" 'env("token-proxy")["TOKEN_FILE"] == "/var/run/secrets/api-token/token"'
+OUT=$(render "${BASE[@]}" --set gateway.tokenSecret=Bad_Name)
+has "token secret name" "values don't meet the specifications"
+# adapter run timeout: default and override
+OUT=$(render "${BASE[@]}")
+check "adapter timeout default" 'env("opencode-a2a")["OPENCODE_TIMEOUT"] == "1500"'
+OUT=$(render "${BASE[@]}" --set a2a.timeout=600)
+check "adapter timeout" 'env("opencode-a2a")["OPENCODE_TIMEOUT"] == "600"'
+OUT=$(render "${BASE[@]}" --set a2a.timeout=0)
+has "adapter timeout minimum" "values don't meet the specifications"
 
 # group check: a SAR the chart grants to the allowed groups only
 OUT=$(render "${BASE[@]}" --set 'oauth.allowedGroups={team-admins,ops}')

@@ -221,6 +221,25 @@
             "type": "string"
           }
         },
+        "stripAuthorization": {
+          "type": "object",
+          "title": "Remove Authorization from API requests after the gate",
+          "description": "A workload admitted by its single sign-on token sends its Chatwoot token too; Chatwoot reads Authorization before api_access_token. On: /api/ passes a proxy in the gate pod that removes Authorization.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "title": "Remove Authorization"
+            },
+            "image": {
+              "type": "string",
+              "title": "nginx image"
+            },
+            "resources": {
+              "type": "object",
+              "title": "Resources"
+            }
+          }
+        },
         "session": {
           "type": "object",
           "properties": {

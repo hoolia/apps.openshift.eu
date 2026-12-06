@@ -171,4 +171,8 @@ spec:
         matchLabels:
           policy-group.network.openshift.io/ingress: ""
     {{- end }}
+    {{- with .Values.networkPolicy.extraFrom }}
+    # further clients of the JSON API, for example jobs that search without the tools
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 {{- end }}
