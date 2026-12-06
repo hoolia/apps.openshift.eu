@@ -505,8 +505,8 @@ agentBot:
   # the visitor as the Odoo user of the agent's MCP calls: each message to the agent carries
   # header X-Chat-Visitor, an assertion of the verified email (or of nobody) signed with
   # key chat-visitor-key of Secret chatwoot-agent-visitor, for database odoo.database. The
-  # agent forwards the header to Odoo's /mcp (kagent allowedHeaders), and Odoo module
-  # grncloud_chat_order, holding the same key, runs the call as that customer's portal user
+  # agent forwards the header to Odoo's /mcp (kagent allowedHeaders), and an Odoo add-on
+  # holding the same key runs the call as that customer's portal user
   # or as the public user. Needs odoo.database
   visitorIdentity:
     enabled: false
