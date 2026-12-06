@@ -14,6 +14,11 @@ metadata:
     {{- with .Values.agentLabels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- if and .Values.a2a.callers .Values.a2a.callersAnnotation }}
+  # kagent copies the Agent's annotations onto its Service, where the gateway reads them
+  annotations:
+    {{ .Values.a2a.callersAnnotation }}: {{ join "," .Values.a2a.callers | quote }}
+  {{- end }}
 spec:
   type: BYO
   description: {{ printf "OpenCode agent of %s. %s" (include "opencode-agent.person" .) .Values.person.role | trim | quote }}

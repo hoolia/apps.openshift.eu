@@ -87,6 +87,13 @@ a2a:
   # namespace. Each is reached at <gateway.upstream origin>/a2a/<namespace>/<name>/
   # through the token proxy. Empty: no A2A tools
   peers: []
+  # workloads that may call this agent through the gateway, each
+  # <cluster>/<namespace>/<serviceaccount>, written comma-separated into the Agent
+  # annotation callersAnnotation; kagent copies it onto the agent's Service, where the
+  # gateway reads it. Empty, or callersAnnotation empty: no annotation
+  callers: []
+  # for example a2a.hoolia.eu/callers
+  callersAnnotation: ""
   # opencode-a2a release with the OpenCode 2.x API (OPENCODE_API_VERSION=v2)
   version: 2.0.0+hoolia.2
   # pip requirement the adapter image installs; a source archive needs no git
@@ -248,10 +255,15 @@ mcp:
   # No effect: every server of catalog is always offered, each its own entry the user can
   # switch off. Kept so that values which set options keep rendering
   options: []
-  # the platform's public servers: entry name to server, at <gateway>/mcp/public/<server>
+  # the platform's public servers: entry name to server, at <gateway>/mcp/public/<server>.
+  # <name>: "" in values drops that entry
   catalog:
     playwright: playwright
     firecrawl: firecrawl
+  # the local Kubernetes MCP server, with the agent's own rights in its namespace.
+  # false: no kubernetes entry in opencode.json
+  kubernetes:
+    enabled: true
   # - name: atlassian
   #   path: /mcp/<namespace>/atlassian
   #   auth:

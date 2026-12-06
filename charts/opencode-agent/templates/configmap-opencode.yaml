@@ -8,12 +8,15 @@
   "watcher" (dict "ignore" (list "**/node_modules/**" "**/.git/**" "**/.venv/**" "**/dist/**" "**/build/**" "**/.next/**"))
   "instructions" (list "/etc/opencode-agent/instructions.md")
   "plugin" (include "opencode-agent.plugins" . | fromJsonArray)
-  "mcp" (dict "kubernetes" (dict
+  "mcp" (dict)
+-}}
+{{- if .Values.mcp.kubernetes.enabled }}
+{{- $_ := set $config.mcp "kubernetes" (dict
     "type" "local"
     "enabled" true
     "command" (list "/tools/kubernetes-mcp-server" "--config" "/etc/opencode-agent/kubernetes-mcp-server.toml" "--disable-multi-cluster")
-  ))
--}}
+  ) }}
+{{- end }}
 {{- range $k, $v := include "opencode-agent.mcpServers" . | fromJson }}
 {{- $_ := set $config.mcp $k $v }}
 {{- end }}
