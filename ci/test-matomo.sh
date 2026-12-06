@@ -75,4 +75,20 @@ B=$(render --set 'nginx.realIpFrom={192.0.2.0/24}' | grep 'checksum/nginx:')
 OUT=$(render --set 'nginx.realIpFrom={192.0.2.0/24}')
 check nginx "'set_real_ip_from 192.0.2.0/24;' in obj('ConfigMap', 'matomo-nginx')['data']['default.conf']"
 
+# the access log holds no visitor data: tracking is not logged, other requests
+# are logged without query string, referer, X-Forwarded-For or visitor address
+OUT=$(render)
+conf="obj('ConfigMap', 'matomo-nginx')['data']['default.conf']"
+block() { echo "$conf.split('location = $1 {', 1)[1].split('}', 1)[0]"; }
+for u in /matomo.php /piwik.php /js/index.php /plugins/HeatmapSessionRecording/configs.php; do
+  check nolog "'access_log off;' in $(block "$u") and 'fastcgi_pass 127.0.0.1:9000;' in $(block "$u") and 'SCRIPT_FILENAME \$document_root\$fastcgi_script_name' in $(block "$u")"
+done
+for u in /matomo.js /piwik.js /js/piwik.js; do
+  check nolog "'access_log off;' in $(block "$u") and 'expires 1h;' in $(block "$u")"
+done
+check logformat "[l for l in $conf.splitlines() if l.startswith('log_format matomo ')] and all(v not in [l for l in $conf.splitlines() if l.startswith('log_format matomo ')][0] for v in ('\$request ', '\$request_uri', '\$args', '\$query_string', '\$http_x_forwarded_for', '\$http_referer', '\$remote_addr'))"
+check logformat "'access_log /dev/stdout matomo;' in $conf"
+# the UI keeps its regex location with php-fpm
+check ui "'location ~ ^/(index|matomo|piwik|js/index|plugins/HeatmapSessionRecording/configs)\\\\.php\$ {' in $conf"
+
 [ $fail = 0 ] && echo "PASS matomo" || exit 1

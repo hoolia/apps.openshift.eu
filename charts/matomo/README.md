@@ -42,6 +42,12 @@ every upgrade with `helm upgrade`. A tool that renders the chart without access 
 cluster, such as Argo CD, generates new ones on every render: set
 `secrets.databasePassword` and `secrets.databaseRootPassword`, or `secrets.existingSecret`.
 
+nginx logs no tracking request: `/matomo.php`, `/piwik.php`, `/js/index.php`,
+`/plugins/HeatmapSessionRecording/configs.php` and the tracker code `matomo.js` and
+`piwik.js` stay out of the container log. Other requests are logged with the path
+only: no query string, no referer, no `X-Forwarded-For`, and the address of the router
+instead of the visitor's.
+
 `helm uninstall` deletes the database. The configuration volume is kept; delete the
 claim `matomo-config` by hand when you remove Matomo for good.
 

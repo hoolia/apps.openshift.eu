@@ -19,14 +19,27 @@ seccompProfile:
   type: RuntimeDefault
 {{- end -}}
 
+{{/* Hand a PHP request to php-fpm. */}}
+{{- define "matomo.nginxPhp" -}}
+include fastcgi_params;
+fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+fastcgi_param HTTP_PROXY "";
+fastcgi_pass 127.0.0.1:9000;
+{{- end -}}
+
 {{/* nginx in front of php-fpm, after github.com/matomo-org/matomo-nginx */}}
 {{- define "matomo.nginxConf" -}}
+# The access log holds no visitor data: no query string, no referer, no
+# X-Forwarded-For, and the router address instead of the visitor address
+log_format matomo '$realip_remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent "$http_user_agent"';
+
 server {
   listen 8080;
   server_name _;
   root /var/www/html;
   index index.php;
   client_max_body_size 16m;
+  access_log /dev/stdout matomo;
   # the router terminates TLS
   {{- range .Values.nginx.realIpFrom }}
   set_real_ip_from {{ . }};
@@ -34,11 +47,23 @@ server {
   real_ip_header X-Forwarded-For;
   real_ip_recursive on;
 
+  # tracking requests and tracker code of visitors are not logged
+  {{- range list "/matomo.php" "/piwik.php" "/js/index.php" "/plugins/HeatmapSessionRecording/configs.php" }}
+  location = {{ . }} {
+    access_log off;
+    {{- include "matomo.nginxPhp" $ | nindent 4 }}
+  }
+  {{- end }}
+  {{- range list "/matomo.js" "/piwik.js" "/js/piwik.js" }}
+  location = {{ . }} {
+    access_log off;
+    expires 1h;
+    add_header Pragma public;
+    add_header Cache-Control "public";
+  }
+  {{- end }}
   location ~ ^/(index|matomo|piwik|js/index|plugins/HeatmapSessionRecording/configs)\.php$ {
-    include fastcgi_params;
-    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-    fastcgi_param HTTP_PROXY "";
-    fastcgi_pass 127.0.0.1:9000;
+    {{- include "matomo.nginxPhp" . | nindent 4 }}
   }
   location ~* ^.+\.php$ {
     deny all;
