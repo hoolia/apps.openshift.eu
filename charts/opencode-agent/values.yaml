@@ -100,6 +100,7 @@ a2a:
   # gateway reads it. Empty, or callersAnnotation empty: no annotation
   callers: []
   # for example a2a.example.com/callers
+  # the annotation key the gateway reads, for example a2a.example.com/callers
   callersAnnotation: ""
   # opencode-a2a release with the OpenCode 2.x API (OPENCODE_API_VERSION=v2)
   version: 2.0.0+hoolia.2
