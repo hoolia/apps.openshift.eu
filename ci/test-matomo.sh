@@ -87,7 +87,7 @@ for u in /matomo.js /piwik.js /js/piwik.js; do
   check nolog "'access_log off;' in $(block "$u") and 'expires 1h;' in $(block "$u")"
 done
 check logformat "[l for l in $conf.splitlines() if l.startswith('log_format matomo ')] and all(v not in [l for l in $conf.splitlines() if l.startswith('log_format matomo ')][0] for v in ('\$request ', '\$request_uri', '\$args', '\$query_string', '\$http_x_forwarded_for', '\$http_referer', '\$remote_addr'))"
-check logformat "'access_log /dev/stdout matomo;' in $conf"
+check logformat "'access_log /dev/stdout matomo;' in $conf and 'log_not_found off;' in $conf"
 # the UI keeps its regex location with php-fpm
 check ui "'location ~ ^/(index|matomo|piwik|js/index|plugins/HeatmapSessionRecording/configs)\\\\.php\$ {' in $conf"
 

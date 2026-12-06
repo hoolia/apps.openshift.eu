@@ -40,6 +40,8 @@ server {
   index index.php;
   client_max_body_size 16m;
   access_log /dev/stdout matomo;
+  # a missing file is no error line with visitor address, query and referer
+  log_not_found off;
   # the router terminates TLS
   {{- range .Values.nginx.realIpFrom }}
   set_real_ip_from {{ . }};
