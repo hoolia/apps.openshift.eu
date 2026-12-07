@@ -234,7 +234,7 @@ class BotTest(Base):
                               "LOGIN_URLS": json.dumps({"support.example.com": "https://support.example.com/?chat-login=1"})})
         self.assertEqual(c.link_hosts, {"www.example.com", "portal.example.com", "login.example.com", "support.example.com"})
         self.assertEqual(agent_bot.Config(self.env).link_hosts, set())
-        for bad in ("evil example net", "https://www.example.com/", "-bad.example.com"):
+        for bad in ("bad_host.example.com", "https://www.example.com/", "-bad.example.com"):
             with self.assertRaises(ValueError):
                 agent_bot.Config({**self.env, "LINK_HOSTS": bad})
 
