@@ -41,6 +41,13 @@ spec:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
+        # the restricted-v2 SCC assigns an fsGroup from the namespace's
+        # supplemental-groups range; the default policy (Always) re-owns every
+        # file on the volumes at each pod start, which for a home with hundreds
+        # of thousands of files on a CephFS PVC took ~20 minutes and held the
+        # pod in Init:0/1. OnRootMismatch checks the volume root only and
+        # skips the recursion when it is already owned by the fsGroup.
+        fsGroupChangePolicy: OnRootMismatch
       # the home is on the volume; files the image ships there are copied once
       initContainers:
       - name: seed-home
