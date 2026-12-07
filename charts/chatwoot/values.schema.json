@@ -705,6 +705,11 @@
           "description": "Host of a site whose own login differs: its https login link, for conversations that started on that host",
           "propertyNames": {"pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"},
           "additionalProperties": {"type": "string", "pattern": "^https://[^\\s\"<>]+$"}
+        },
+        "linkHosts": {
+          "type": "array",
+          "description": "Hosts a link in the bot's answers may name; any other link is removed. The login links' hosts are added. Empty: no filter",
+          "items": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"}
         }
       }
     },

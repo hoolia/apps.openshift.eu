@@ -92,6 +92,11 @@ spec:
         - name: LOGIN_URLS
           value: {{ toJson . | quote }}
         {{- end }}
+        {{- with .Values.agentBot.linkHosts }}
+        # hosts a link in an answer may name; any other link is removed
+        - name: LINK_HOSTS
+          value: {{ join "," . | quote }}
+        {{- end }}
         {{- if include "wrapper.botRecords" . }}
         # the own Odoo records of a customer the website verified, read by the bridge
         - name: IDENTITY_RECORDS

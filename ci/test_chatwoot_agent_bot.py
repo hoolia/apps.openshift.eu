@@ -205,6 +205,50 @@ class BotTest(Base):
         for referer in ("https://www.example.com/pricing/", "https://evil.example.net/", "", None, "http://[::1"):
             self.assertIn("ask again: https://www.example.com/?chat-login=1", note(referer))
 
+    def test_link_filter(self):
+        hosts = {"www.example.com", "portal.example.com"}
+        f = agent_bot.filter_links
+        cases = [
+            ("See https://www.example.com/pricing/.", "See https://www.example.com/pricing/."),
+            ("Log in: https://evil.example.net/login, then ask.", "Log in: (link removed), then ask."),
+            ("Order https://portl.example.com/my/orders/106?x=1", "Order (link removed)"),
+            ("[your order](https://portal.example.com/my/orders/1)", "[your order](https://portal.example.com/my/orders/1)"),
+            ("[your order](https://portl.example.com/my/orders/1)", "your order (link removed)"),
+            ("[https://evil.example.net/](https://evil.example.net/)", "(link removed)"),
+            ("Go to www.evil.example.net/x now", "Go to (link removed) now"),
+            ("HTTPS://WWW.EXAMPLE.COM/A", "HTTPS://WWW.EXAMPLE.COM/A"),
+            ("https://www.example.com.evil.example.net/", "(link removed)"),
+            ("https://www.example.com@evil.example.net/", "(link removed)"),
+            ("https://www.example.com:8443/x", "https://www.example.com:8443/x"),
+            ("Mail support@example.com or mailto:support@example.com", "Mail support@example.com or mailto:support@example.com"),
+            ("No link here.", "No link here."),
+        ]
+        for text, want in cases:
+            self.assertEqual(f(text, hosts)[0], want, text)
+        self.assertEqual(f("a https://evil.example.net/ b", hosts)[1], ["evil.example.net"])
+        self.assertEqual(f("https://evil.example.net/", set()), ("https://evil.example.net/", []))
+
+    def test_link_hosts_config(self):
+        c = agent_bot.Config({**self.env, "LINK_HOSTS": "www.example.com, Portal.Example.com.",
+                              "LOGIN_URL": "https://login.example.com/?chat-login=1",
+                              "LOGIN_URLS": json.dumps({"support.example.com": "https://support.example.com/?chat-login=1"})})
+        self.assertEqual(c.link_hosts, {"www.example.com", "portal.example.com", "login.example.com", "support.example.com"})
+        self.assertEqual(agent_bot.Config(self.env).link_hosts, set())
+        for bad in ("evil example net", "https://www.example.com/", "-bad.example.com"):
+            with self.assertRaises(ValueError):
+                agent_bot.Config({**self.env, "LINK_HOSTS": bad})
+
+    def test_answer_loses_a_link_to_another_host(self):
+        self.state["agent"] = lambda b: message("Your order: https://portl.example.com/my/orders/1 and "
+                                                "[pricing](https://www.example.com/pricing/)")
+        bot = self.bot(LINK_HOSTS="www.example.com")
+        logging.disable(logging.NOTSET)  # setUp silences the log; this test reads it
+        with self.assertLogs(agent_bot.LOG, "WARNING") as logs:
+            bot.handle(event())
+        self.assertEqual([m[1]["content"] for m in self.state["chatwoot"] if "content" in m[1]],
+                         ["Your order: (link removed) and [pricing](https://www.example.com/pricing/)"])
+        self.assertIn("host portl.example.com", "\n".join(logs.output))
+
     def test_signed_context_survives_a_restart(self):
         self.bot().handle(event("And the invoice?", attrs={"a2a_context_id": signed_context(7, "ctx-old")}))
         self.assertEqual(self.state["a2a"][0][0]["params"]["message"]["contextId"], "ctx-old")
