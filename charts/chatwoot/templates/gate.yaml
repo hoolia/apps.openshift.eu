@@ -65,7 +65,7 @@ spec:
         - --reverse-proxy=true
         - --upstream=http://chatwoot-web:3000/
         {{- if .Values.sso.tokenMap.enabled }}
-        # the API through the token map: a workload's verified address becomes its Chatwoot token
+        # the API through the token map: a workload's clientId selects its Chatwoot token
         - --upstream=http://127.0.0.1:8084/api/
         {{- end }}
         # the dashboard's login page goes to the bridge

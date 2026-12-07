@@ -57,7 +57,7 @@ class TokenMapProxyTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp()
         cls.map_file = os.path.join(cls.tmp, "tokens.json")
-        cls.write_map({"bot-acme@c1.example.com": "cw-bot", "Other@C1.example.com": "cw-other"})
+        cls.write_map({"bot.acme.c1": "cw-bot", "Other.NS.c1": "cw-other"})
         cls.upstream = serve(FakeChatwoot)
         token_map.UPSTREAM_HOST = "127.0.0.1"
         token_map.UPSTREAM_PORT = cls.upstream.server_address[1]
@@ -85,25 +85,29 @@ class TokenMapProxyTest(unittest.TestCase):
         return resp.status, json.loads(data) if data else None
 
     def test_workload_gets_its_mapped_token_and_loses_its_own(self):
-        status, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "bot-acme@c1.example.com",
+        status, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Preferred-Username": "bot.acme.c1",
                                           "api_access_token": "client-sent"})
         self.assertEqual(status, 200)
         self.assertEqual(seen["headers"]["api_access_token"], "cw-bot")
         self.assertNotIn("authorization", seen["headers"])
 
-    def test_address_match_ignores_case(self):
-        status, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "OTHER@c1.example.com"})
+    def test_client_match_ignores_case(self):
+        status, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Preferred-Username": "OTHER.ns.c1"})
         self.assertEqual((status, seen["headers"]["api_access_token"]), (200, "cw-other"))
 
-    def test_unknown_address_is_refused(self):
+    def test_unknown_client_is_refused(self):
         before = len(FakeChatwoot.seen)
-        status, body = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "stranger@c1.example.com",
+        status, body = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Preferred-Username": "stranger.ns.c1",
                                           "api_access_token": "cw-bot"})
         self.assertEqual(status, 403)
         self.assertEqual(body, {"error": "no Chatwoot access for this identity"})
         self.assertEqual(len(FakeChatwoot.seen), before)
 
-    def test_workload_without_address_is_refused(self):
+    def test_address_never_selects_a_token(self):
+        status, _ = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "bot.acme.c1"})
+        self.assertEqual(status, 403)
+
+    def test_workload_without_client_is_refused(self):
         status, _ = self.call(headers={"Authorization": "Basic eDp5"})
         self.assertEqual(status, 403)
 
@@ -116,7 +120,7 @@ class TokenMapProxyTest(unittest.TestCase):
 
     def test_body_and_method_pass(self):
         status, seen = self.call("POST", "/api/v1/accounts/1/contacts?x=1", body=b'{"name": "n"}',
-                                 headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "bot-acme@c1.example.com",
+                                 headers={"Authorization": "Bearer jwt", "X-Forwarded-Preferred-Username": "bot.acme.c1",
                                           "Content-Type": "application/json"})
         self.assertEqual((status, seen["method"], seen["path"], seen["body"]),
                          (200, "POST", "/api/v1/accounts/1/contacts?x=1", '{"name": "n"}'))
@@ -126,31 +130,31 @@ class TokenMapProxyTest(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_map_change_applies_without_restart(self):
-        self.write_map({"bot-acme@c1.example.com": "cw-rotated"})
+        self.write_map({"bot.acme.c1": "cw-rotated"})
         time.sleep(0.01)
         os.utime(self.map_file, (time.time() + 5, time.time() + 5))
         try:
-            _, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Email": "bot-acme@c1.example.com"})
+            _, seen = self.call(headers={"Authorization": "Bearer jwt", "X-Forwarded-Preferred-Username": "bot.acme.c1"})
             self.assertEqual(seen["headers"]["api_access_token"], "cw-rotated")
         finally:
-            self.write_map({"bot-acme@c1.example.com": "cw-bot", "Other@C1.example.com": "cw-other"})
+            self.write_map({"bot.acme.c1": "cw-bot", "Other.NS.c1": "cw-other"})
             os.utime(self.map_file, (time.time() + 10, time.time() + 10))
 
     def test_broken_map_keeps_the_last_good_one(self):
         tokens = token_map.TokenMap(self.map_file)
-        self.assertEqual(tokens.get("bot-acme@c1.example.com"), "cw-bot")
+        self.assertEqual(tokens.get("bot.acme.c1"), "cw-bot")
         with open(self.map_file, "w", encoding="utf-8") as fh:
             fh.write("{not json")
         os.utime(self.map_file, (time.time() + 20, time.time() + 20))
         try:
-            self.assertEqual(tokens.get("bot-acme@c1.example.com"), "cw-bot")
+            self.assertEqual(tokens.get("bot.acme.c1"), "cw-bot")
         finally:
-            self.write_map({"bot-acme@c1.example.com": "cw-bot", "Other@C1.example.com": "cw-other"})
+            self.write_map({"bot.acme.c1": "cw-bot", "Other.NS.c1": "cw-other"})
             os.utime(self.map_file, (time.time() + 30, time.time() + 30))
 
     def test_missing_map_refuses_every_workload(self):
         tokens = token_map.TokenMap(os.path.join(self.tmp, "absent.json"))
-        self.assertIsNone(tokens.get("bot-acme@c1.example.com"))
+        self.assertIsNone(tokens.get("bot.acme.c1"))
 
 
 if __name__ == "__main__":

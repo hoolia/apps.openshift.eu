@@ -1,14 +1,15 @@
 """Chatwoot API access for workloads admitted by their single sign-on token.
 
 oauth2-proxy verifies the caller's token (--skip-jwt-bearer-tokens) and sends /api/ here,
-on 127.0.0.1 in the gate pod, with the verified address in X-Forwarded-Email. A request
-that carries Authorization is a workload: its address must have a Chatwoot access token in
-the token map, which this proxy sets as api_access_token after removing Authorization.
+on 127.0.0.1 in the gate pod, with the token's preferred_username (a workload's Keycloak
+clientId, unique per client) in X-Forwarded-Preferred-Username. A request that carries
+Authorization is a workload: its clientId must have a Chatwoot access token in the token
+map, which this proxy sets as api_access_token after removing Authorization.
 Any api_access_token the client sent is removed first, so a workload holds only its
 single sign-on identity. A request without Authorization is a staff member's browser
 session and passes unchanged, minus api_access_token.
 
-The token map is a JSON object {"<address>": "<api_access_token>"} in TOKEN_MAP_FILE,
+The token map is a JSON object {"<clientId>": "<api_access_token>"} in TOKEN_MAP_FILE,
 read again when the file changes, so a rotated Secret applies without a restart.
 """
 from __future__ import annotations
@@ -35,7 +36,7 @@ DROP = {"authorization", "api_access_token", "api-access-token"}
 
 
 class TokenMap:
-    """The address to token map, reloaded when the file's mtime or size changes."""
+    """The clientId to token map, reloaded when the file's mtime or size changes."""
 
     def __init__(self, path: str) -> None:
         self._path = path
@@ -43,10 +44,10 @@ class TokenMap:
         self._tokens: dict[str, str] = {}
         self._lock = threading.Lock()
 
-    def get(self, address: str) -> str | None:
+    def get(self, client_id: str) -> str | None:
         with self._lock:
             self._reload()
-            return self._tokens.get(address.strip().lower())
+            return self._tokens.get(client_id.strip().lower())
 
     def _reload(self) -> None:
         try:
@@ -70,7 +71,7 @@ class TokenMap:
         self._tokens = {str(k).strip().lower(): str(v).strip() for k, v in raw.items()
                         if isinstance(v, str) and v.strip()}
         self._stamp = stamp
-        logging.info("token map loaded: %d addresses", len(self._tokens))
+        logging.info("token map loaded: %d clients", len(self._tokens))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -99,10 +100,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP | DROP}
         if self.headers.get("Authorization"):
-            address = (self.headers.get("X-Forwarded-Email") or "").strip().lower()
-            token = self.tokens.get(address) if address else None
+            client_id = (self.headers.get("X-Forwarded-Preferred-Username") or "").strip().lower()
+            token = self.tokens.get(client_id) if client_id else None
             if not token:
-                logging.info("refused: no Chatwoot token for the caller's address")
+                logging.info("refused: no Chatwoot token for the caller's client")
                 self._refuse(403, "no Chatwoot access for this identity")
                 return
             headers["api_access_token"] = token

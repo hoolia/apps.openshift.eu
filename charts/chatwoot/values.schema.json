@@ -223,12 +223,12 @@
         },
         "tokenMap": {
           "type": "object",
-          "title": "Chatwoot token of a workload, by its single sign-on address",
-          "description": "On: /api/ passes a proxy in the gate pod. A request with Authorization gets the Chatwoot access token of its verified address from the Secret, without Authorization and without the token the client sent; an unknown address gets 403.",
+          "title": "Chatwoot token of a workload, by its Keycloak clientId",
+          "description": "On: /api/ passes a proxy in the gate pod. A request with Authorization gets the Chatwoot access token of its preferred_username (the workload's clientId) from the Secret, without Authorization and without the token the client sent; an unknown clientId gets 403.",
           "properties": {
             "enabled": {
               "type": "boolean",
-              "title": "Map addresses to Chatwoot tokens"
+              "title": "Map clientIds to Chatwoot tokens"
             },
             "secretName": {
               "type": "string",
@@ -236,7 +236,7 @@
             },
             "secretKey": {
               "type": "string",
-              "title": "Key of the JSON object {address: token}"
+              "title": "Key of the JSON object {clientId: token}"
             },
             "resources": {
               "type": "object",

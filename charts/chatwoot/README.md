@@ -114,11 +114,11 @@ With `sso.tokenMap.enabled`, oauth2-proxy sends `/api/` to a proxy in its own po
 
 | Request | Result |
 |---|---|
-| `Authorization`, verified address in the token map | `Authorization` and the client's `api_access_token` removed, the mapped token set as `api_access_token` |
-| `Authorization`, address not in the map | 403 |
+| `Authorization`, `preferred_username` (the workload's clientId) in the token map | `Authorization` and the client's `api_access_token` removed, the mapped token set as `api_access_token` |
+| `Authorization`, clientId not in the map | 403 |
 | no `Authorization` (a staff browser session) | passed on, without `api_access_token` |
 
-The token map is the JSON object `{"<address>": "<api_access_token>"}` under key
+The token map is the JSON object `{"<clientId>": "<api_access_token>"}` under key
 `sso.tokenMap.secretKey` of Secret `sso.tokenMap.secretName`, for example kept in a
 password manager and synced by an ExternalSecret. The proxy reads it again when it changes.
 The workload never holds a Chatwoot token.
