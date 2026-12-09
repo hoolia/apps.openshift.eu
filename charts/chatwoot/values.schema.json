@@ -221,18 +221,22 @@
             "type": "string"
           }
         },
-        "stripAuthorization": {
+        "tokenMap": {
           "type": "object",
-          "title": "Remove Authorization from API requests after the gate",
-          "description": "A workload admitted by its single sign-on token sends its Chatwoot token too; Chatwoot reads Authorization before api_access_token. On: /api/ passes a proxy in the gate pod that removes Authorization.",
+          "title": "Chatwoot token of a workload, by its Keycloak clientId",
+          "description": "On: /api/ passes a proxy in the gate pod. A request with Authorization gets the Chatwoot access token of its preferred_username (the workload's clientId) from the Secret, without Authorization and without the token the client sent; an unknown clientId gets 403.",
           "properties": {
             "enabled": {
               "type": "boolean",
-              "title": "Remove Authorization"
+              "title": "Map clientIds to Chatwoot tokens"
             },
-            "image": {
+            "secretName": {
               "type": "string",
-              "title": "nginx image"
+              "title": "Secret with the token map"
+            },
+            "secretKey": {
+              "type": "string",
+              "title": "Key of the JSON object {clientId: token}"
             },
             "resources": {
               "type": "object",
