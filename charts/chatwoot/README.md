@@ -107,12 +107,21 @@ equal to key `client-secret` of Secret `chatwoot-oauth`. Its client id is the ho
 unless `sso.clientId` is set. The bridge never logs in an address under `.invalid` or a
 super admin: Chatwoot's Platform API refuses those in this chart.
 
-A workload calls the API through the gate with its single sign-on token as
-`Authorization: Bearer` (oauth2-proxy `--skip-jwt-bearer-tokens`, in `sso.extraArgs`) and
-its own Chatwoot access token as `api_access_token`. Chatwoot reads `Authorization` first
-and refuses the realm token with 401. With `sso.stripAuthorization.enabled`, oauth2-proxy
-sends `/api/` to a proxy in its own pod (127.0.0.1:8084), which removes `Authorization`
-after oauth2-proxy has verified it; Chatwoot then authorizes the access token.
+A workload calls the API through the gate with its single sign-on token only, as
+`Authorization: Bearer` (oauth2-proxy `--skip-jwt-bearer-tokens`, in `sso.extraArgs`).
+With `sso.tokenMap.enabled`, oauth2-proxy sends `/api/` to a proxy in its own pod
+(127.0.0.1:8084, `token_map.py`):
+
+| Request | Result |
+|---|---|
+| `Authorization`, `preferred_username` (the workload's clientId) in the token map | `Authorization` and the client's `api_access_token` removed, the mapped token set as `api_access_token` |
+| `Authorization`, clientId not in the map | 403 |
+| no `Authorization` (a staff browser session) | passed on, without `api_access_token` |
+
+The token map is the JSON object `{"<clientId>": "<api_access_token>"}` under key
+`sso.tokenMap.secretKey` of Secret `sso.tokenMap.secretName`, for example kept in a
+password manager and synced by an ExternalSecret. The proxy reads it again when it changes.
+The workload never holds a Chatwoot token.
 
 ### Customer page
 
