@@ -228,6 +228,13 @@ spec:
         - name: GIT_REPOSITORIES
           value: {{ toJson $.Values.git.repositories | quote }}
         {{- end }}
+        {{- if and .Values.route.host (not (hasKey .Values.env "OH_ALLOWED_HOSTS")) }}
+        # the frontend serves the UI from loopback and rejects requests whose
+        # Host header is not loopback or listed here (DNS rebinding guard);
+        # the oauth-proxy forwards the public route host upstream
+        - name: OH_ALLOWED_HOSTS
+          value: {{ .Values.route.host | quote }}
+        {{- end }}
         {{- range $k, $v := .Values.env }}
         - name: {{ $k }}
           value: {{ $v | quote }}
