@@ -28,7 +28,10 @@ login:
       realmRef:
         kind: ClusterKeycloakRealm
         name: public
+      # every default scope the client keeps: EDP Keycloak operator 1.37 unlinks the
+      # realm defaults a set list does not name
       defaultClientScopes:
+      - acr
       - basic
       - email
       - profile
