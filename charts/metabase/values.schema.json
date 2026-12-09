@@ -19,8 +19,19 @@
         "enabled": {"type": "boolean", "title": "OpenShift login", "description": "Log in through the cluster before Metabase"},
         "image": {"type": "string"},
         "allowedGroups": {"type": "array", "items": {"type": "string"}, "title": "Groups that may log in"},
-        "loginClusterRole": {"type": "string"},
-        "apiFrom": {"type": "array", "items": {"type": "object"}, "description": "NetworkPolicy peers that call the Metabase API past the login proxy"}
+        "loginClusterRole": {"type": "string"}
+      }
+    },
+    "workloadAccess": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean", "title": "Workload access", "description": "Workloads call the API with their ServiceAccount token"},
+        "emailDomain": {"type": "string", "description": "Domain of the workload users' addresses"},
+        "callers": {"type": "array", "items": {"type": "object", "required": ["namespace", "serviceAccount"], "additionalProperties": false, "properties": {"namespace": {"type": "string"}, "serviceAccount": {"type": "string"}, "groups": {"type": "array", "items": {"type": "string"}}}}},
+        "audiences": {"type": "array", "items": {"type": "string"}},
+        "adminKeySecret": {"type": "object", "properties": {"name": {"type": "string"}, "key": {"type": "string"}}},
+        "rbacProxy": {"type": "object", "properties": {"image": {"type": "string"}, "resources": {"type": "object"}}},
+        "bridge": {"type": "object", "properties": {"image": {"type": "string"}, "resources": {"type": "object"}}}
       }
     },
     "database": {

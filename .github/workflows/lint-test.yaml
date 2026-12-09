@@ -28,6 +28,8 @@ jobs:
       run: ci/test-matomo.sh
     - name: Test metabase chart
       run: ci/test-metabase.sh
+    - name: Test metabase workload bridge
+      run: python3 -m unittest ci/test_metabase_workload_bridge.py
     - name: Test openoutreach chart
       run: ci/test-openoutreach.sh
     - name: Test searxng, mcp-gsc and mcp-higgsfield charts
