@@ -486,6 +486,10 @@ agentBot:
   # host: https link, for a site whose own login differs; a conversation that started on a
   # page of that host gets its link instead of loginUrl
   loginUrls: {}
+  # hosts a link in the bot's answers may name (the sites, the customer portal); any other
+  # link becomes "(link removed)" and is logged. The login links' hosts are added. Empty:
+  # no filter
+  linkHosts: []
   # what the agent reads before the first message of each conversation
   instructions: >-
     You answer a customer in a support chat. Reply with the message for the customer only,

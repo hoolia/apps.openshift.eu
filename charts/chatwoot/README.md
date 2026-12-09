@@ -267,6 +267,12 @@ window.$chatwoot.setUser(email, { email: email, name: name, identifier_hash: has
   that started on a page of that host gets that link; any other conversation gets
   `agentBot.loginUrl`. The page is the browser's word, so it only chooses between the
   configured links.
+- `agentBot.linkHosts` lists the hosts a link in the bot's answers may name, such as the
+  sites and the customer portal; the hosts of the login links are added. The bridge
+  replaces any other http, https or `www.` link with "(link removed)" before the visitor
+  sees the answer, and logs the host. The agent can mistype a host; the visitor never gets
+  that link. Empty, the default, leaves answers unchanged. A host name written without
+  `http`, `https` or `www.` is not recognised as a link.
 - With `odoo.website.identity.records` the note of a logged-in customer holds that
   customer's own partner (the one company whose contact has exactly that email), sale
   orders, subscriptions and helpdesk tickets, read by the bridge with `secrets.odooApiKey`

@@ -31,6 +31,11 @@ visitor who is not logged in names that link as the place to log in, so the agen
 login of its own site and never has to describe the screen; LOGIN_URLS ({host: link}) gives
 another link to a conversation that started on a page of that host.
 
+With LINK_HOSTS (comma-separated host names) every answer the visitor gets is filtered: a
+link (http, https or www.) whose host is not listed, nor the host of a login link, becomes
+"(link removed)" and is logged. The agent can mistype a host; a wrong link never reaches the
+visitor. Empty: answers pass unchanged.
+
 With QUOTATIONS an answer of the bot's agent that holds "<QUOTE_MARKER> {json}" never
 reaches the visitor, none of it: the bridge passes the JSON object to Odoo (sale.order
 grncloud_chat_quote of module grncloud_chat_order) with the conversation and, for a
@@ -176,6 +181,16 @@ class Config:
                 raise ValueError("LOGIN_URL and LOGIN_URLS take https URLs without spaces")
             if host and not link:
                 raise ValueError(f"LOGIN_URLS: {host!r} has no link")
+        # hosts a link in an answer may name; empty: no filter. The login links' hosts belong
+        self.link_hosts = {h.strip().lower().rstrip(".") for h in
+                           re.split(r"[,\s]+", env.get("LINK_HOSTS", "")) if h.strip()}
+        for host in self.link_hosts:
+            if not re.match(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$", host):
+                raise ValueError(f"LINK_HOSTS: {host!r} is not a host name")
+        if self.link_hosts:
+            for link in [self.login_url] + list(self.login_urls.values()):
+                if link:
+                    self.link_hosts.add(urllib.parse.urlsplit(link).hostname)
         self.a2a_timeout = int(env.get("A2A_TIMEOUT", "300"))
         # the visitor as the Odoo user of the agent's MCP calls; without the key off
         self.visitor_key_file = env.get("VISITOR_KEY_FILE", "")
@@ -903,6 +918,10 @@ class Bot:
             LOG.info("conversation %s: handoff by the agent", conv["id"])
             self.hand_off(account, conv["id"], c.handoff_message)
             return
+        reply, removed = filter_links(reply, c.link_hosts)
+        if removed:
+            LOG.warning("conversation %s: link removed from the answer, host %s", conv["id"],
+                        ", ".join(sorted(set(removed))))
         self.say(account, conv["id"], reply)
         LOG.info("conversation %s: answered", conv["id"])
 
@@ -1031,6 +1050,62 @@ def message_text(event):
     if names:
         content = (content + "\n" if content else "") + "[attachments: " + ", ".join(names) + "]"
     return content
+
+
+# a link in an answer: [label](target) in Markdown, or a bare http(s):// or www. address
+MD_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+BARE_LINK = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>()\[\]\"'`]+")
+REMOVED = "(link removed)"
+
+
+def link_host(url):
+    """The lower-case host of a link, or "" when it has none or is no URL."""
+    target = url if re.match(r"(?i)^[a-z][a-z0-9+.-]*:", url) else "https://" + url
+    try:
+        return (urllib.parse.urlsplit(target).hostname or "").rstrip(".")
+    except ValueError:
+        return ""
+
+
+def filter_links(text, hosts):
+    """The answer with every link whose host is not in hosts replaced by REMOVED, and the
+    hosts removed. A Markdown link keeps its label. Only web links count: mailto and the
+    like pass. Empty hosts: the text unchanged."""
+    if not hosts:
+        return text, []
+    removed = []
+
+    def allowed(url):
+        if not re.match(r"(?i)^(https?://|www\.)", url):
+            return True
+        host = link_host(url)
+        if host in hosts:
+            return True
+        removed.append(host or url[:60])
+        return False
+
+    def markdown(m):
+        label, url = m.group(1), m.group(2)
+        if allowed(url):
+            return m.group(0)
+        label = BARE_LINK.sub(REMOVED, label).strip()
+        return f"{label} {REMOVED}".strip() if label and label != REMOVED else REMOVED
+
+    def bare(m):
+        url = m.group(0)
+        trail = ""
+        while url and url[-1] in ".,;:!?":
+            url, trail = url[:-1], url[-1] + trail
+        return m.group(0) if allowed(url) else REMOVED + trail
+
+    out = []
+    last = 0
+    for m in MD_LINK.finditer(text):  # Markdown links first: their targets are not bare text
+        out.append(BARE_LINK.sub(bare, text[last:m.start()]))
+        out.append(markdown(m))
+        last = m.end()
+    out.append(BARE_LINK.sub(bare, text[last:]))
+    return "".join(out), removed
 
 
 def visitor_text(content):
