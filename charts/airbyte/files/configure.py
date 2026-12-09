@@ -1,6 +1,8 @@
 """Apply the declared sources, destinations and connections through the Airbyte API.
 
-Objects are matched by name: missing ones are created, existing ones updated. Strings
+Objects are matched by name: missing ones are created, existing ones updated. A source or
+destination bound to another definition than declared is parked under
+<name>-stale-definition with its connections stopped, and created again. Strings
 ${secret:<Secret>/<key>} in a configuration are read from /secrets/<Secret>/<key>, and
 ${secretlist:<Secret>/<key>} as a comma-separated list; an object whose Secret or key is
 missing is skipped together with its connections.
@@ -58,6 +60,23 @@ def wait_for_api(api):
             print(f"waiting for the Airbyte API: {err}", flush=True)
             time.sleep(10)
     sys.exit("Airbyte API not reachable")
+
+
+STALE = "-stale-definition"
+
+
+def park(api, wid, kind, plural, obj):
+    """Rename a source or destination bound to another definition than declared, and stop
+    and rename its connections, so the declared one is created next to it. Its data and
+    history stay; delete the parked objects in the UI once the new connection syncs."""
+    oid = obj[f"{kind}Id"]
+    for c in api.pages("/connections", workspaceIds=wid):
+        if c.get(f"{kind}Id") == oid and not c["name"].endswith(STALE):
+            api.public("PATCH", f"/connections/{c['connectionId']}",
+                       {"name": c["name"] + STALE, "status": "inactive"})
+            print(f"connection {c['name']}: parked as {c['name'] + STALE}, inactive")
+    api.public("PATCH", f"/{plural}/{oid}", {"name": obj["name"] + STALE})
+    print(f"{kind} {obj['name']}: bound to another definition, parked as {obj['name'] + STALE}")
 
 
 def main():
@@ -130,6 +149,10 @@ def main():
                 continue
             definition = defs[kind].get(item["definition"], item["definition"])
             try:
+                if name in existing and existing[name].get("definitionId") not in (None, definition):
+                    # Airbyte cannot move a source or destination to another definition:
+                    # park the old one with its connections and create it again
+                    park(api, wid, kind, plural, existing.pop(name))
                 if name in existing:
                     oid = existing[name][f"{kind}Id"]
                     api.public("PATCH", f"/{plural}/{oid}", {"name": name, "configuration": config})
