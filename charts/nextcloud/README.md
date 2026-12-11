@@ -354,6 +354,7 @@ untouched. Install the skipped release first. A new install starts at the latest
 ## How to login
 
 - **Single sign-on**: set label `keycloak.hoolia.eu/sso: "true"` in `nextcloud.deploymentLabels`; `sso.enabled` is `true` by default. The platform then creates KeycloakClient and Secret `public-nextcloud` in the project, in realm `public` at `login.openshift.eu`, for the host of the admitted Route `nextcloud`; Nextcloud shows the login button within a minute. The managed version (Template `nextcloud-managed` and Odoo orders) switches both on. See [Single sign-on](https://docs.openshift.eu/conventions/single-sign-on/). Without the platform, set `oidc.discoveryUri`, `oidc.clientId` and `secrets.oidcClientSecret` for any OpenID Connect provider.
+- **Single sign-on only**: `oidc.ssoOnly: true` sends the login page straight to the provider and shows no password form; a lost password is reset at the provider. The managed version switches it on. `/login?direct=1` still shows the form for the admin user.
 - **Admin user**: Secret `nextcloud-admin`, keys `username` (default `admin`, value `secrets.adminUsername`) and `password`:
 
     oc -n <project> extract secret/nextcloud-admin --keys=username,password --to=-

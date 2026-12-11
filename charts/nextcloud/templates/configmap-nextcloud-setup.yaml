@@ -183,7 +183,7 @@ data:
     {{- if include "wrapper.oidcActive" . }}
     {{- $o := .Values.oidc }}
     app user_oidc
-    set_app user_oidc allow_multiple_user_backends 1
+    set_app user_oidc allow_multiple_user_backends {{ ternary 0 1 $o.ssoOnly }}
     run 60 "oidc provider {{ $o.identifier }}" php /opt/nextcloud-chart/occ-secret.php "$s/oidc-client-secret" user_oidc:provider {{ $o.identifier | quote }} \
       --clientid={{ $o.clientId | quote }} \
       --clientsecret=@SECRET@ \
@@ -378,10 +378,10 @@ data:
     [ -n "$label" ] || label={{ $o.loginLabel | quote }}
     token={{ ternary 1 0 $o.storeLoginToken }}
     sum=$({ cat "$s/sso-client-id" "$s/sso-client-secret" "$s/sso-discovery-uri" "$s/sso-groups-regex" 2>/dev/null
-      printf '\n%s\n%s\n' "$label" "$token"; } | sha256sum)
+      printf '\n%s\n%s\n%s\n' "$label" "$token" {{ ternary "sso-only" "" $o.ssoOnly | quote }}; } | sha256sum)
     if [ "$(cat "$state" 2>/dev/null)" != "$sum" ]; then
       php occ app:install user_oidc >/dev/null 2>&1 || php occ app:enable user_oidc >/dev/null 2>&1
-      php occ config:app:set user_oidc allow_multiple_user_backends --value=1 >/dev/null 2>&1
+      php occ config:app:set user_oidc allow_multiple_user_backends --value={{ ternary 0 1 $o.ssoOnly }} >/dev/null 2>&1
       set -- --clientid="$(cat "$s/sso-client-id")" --clientsecret=@SECRET@ \
         --discoveryuri="$(cat "$s/sso-discovery-uri")" --scope={{ $o.scope | quote }} --unique-uid=0 \
         --mapping-uid={{ $o.uidClaim | quote }} --mapping-display-name=name --mapping-email=email \
