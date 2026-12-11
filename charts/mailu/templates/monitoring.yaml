@@ -28,7 +28,11 @@ metadata:
     {{- include "mailu.commonLabels" $ | nindent 4 }}
 spec:
   selector:
-    matchLabels: {{- include "mailu-wrapper.selector" (dict "context" . "component" "dovecot-metrics") | nindent 6 }}
+    matchLabels:
+      # ArgoCD rewrites app.kubernetes.io/instance on the Service; match on the
+      # rewritten label never selects it
+      app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
+      app.kubernetes.io/component: dovecot-metrics
   endpoints:
   - port: metrics
     path: /metrics
@@ -45,7 +49,9 @@ metadata:
     {{- include "mailu.commonLabels" $ | nindent 4 }}
 spec:
   selector:
-    matchLabels: {{- include "mailu-wrapper.selector" (dict "context" . "component" "rspamd") | nindent 6 }}
+    matchLabels:
+      app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
+      app.kubernetes.io/component: rspamd
   endpoints:
   - port: rspamd-http
     path: /metrics

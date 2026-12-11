@@ -190,7 +190,9 @@ metadata:
 spec:
   selector:
     matchLabels:
-      {{- include "wrapper.labels" $sm.name | nindent 6 }}
+      # ArgoCD rewrites app.kubernetes.io/instance on the Service; match on the
+      # rewritten label never selects it
+      app.kubernetes.io/name: {{ $sm.name | quote }}
   endpoints:
   - port: {{ $sm.port | default "metrics" }}
     path: /metrics
@@ -215,7 +217,7 @@ metadata:
 spec:
   selector:
     matchLabels:
-      {{- include "wrapper.labels" "nextcloud-blackbox-exporter" | nindent 6 }}
+      app.kubernetes.io/name: nextcloud-blackbox-exporter
   endpoints:
   {{- range $p := $probes }}
   - port: metrics
