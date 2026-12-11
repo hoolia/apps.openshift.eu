@@ -24,6 +24,12 @@ def main() -> int:
         if not any(all((s.get("metadata", {}).get("labels") or {}).get(k) == v for k, v in sel.items()) for s in services):
             print(f"{name}: selector {sel} matches no Service of this render")
             fail = 1
+            continue
+        hits = [s["metadata"]["name"] for s in services
+                if all((s.get("metadata", {}).get("labels") or {}).get(k) == v for k, v in sel.items())]
+        if len(hits) > 1:
+            print(f"{name}: selector {sel} matches more than one Service: {hits}")
+            fail = 1
     return fail
 
 
