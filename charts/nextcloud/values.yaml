@@ -325,6 +325,11 @@ oidc:
   # the login page shows as usual (local users, the login button). Once per 5 minutes per
   # browser; /login?direct=1 skips it
   silentLogin: true
+  # only the provider logs users in: the login page goes straight to it and shows no
+  # password form, so a lost password is reset at the provider. /login?direct=1 still shows
+  # the form, for the admin user (Secret nextcloud-admin). Without a provider set up the
+  # form stays
+  ssoOnly: false
   # with sso.enabled: users kept in the Nextcloud group admin: the members of these groups
   # (group id or display name) and the users with these email addresses. The Secret keys
   # sso-admin-groups and sso-admin-emails (space separated) add to them. Only users this
@@ -422,7 +427,7 @@ mailu:
     front:
       # a chart upgrade reloads mail-prefix.conf; equals the chart version (templates/validate.yaml)
       podAnnotations:
-        chart-version: 0.21.0
+        chart-version: 0.22.0
       extraVolumes:
       - name: dovecot-override
         configMap:
@@ -626,7 +631,7 @@ nextcloud:
   # a chart upgrade restarts Nextcloud so its start-up setup runs again; equals the chart
   # version (templates/validate.yaml refuses a render where it does not)
   podAnnotations:
-    chart-version: 0.21.0
+    chart-version: 0.22.0
   nextcloud:
     host: nextcloud.example.org
     existingSecret:
