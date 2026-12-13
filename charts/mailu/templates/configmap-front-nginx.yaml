@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mailu-wrapper.fullname" . }}-front-nginx
+  labels:
+    app: {{ include "mailu-wrapper.fullname" $ | quote }}
+    app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
+    app.kubernetes.io/component: config
+    {{- include "mailu.commonLabels" $ | nindent 4 }}
+data:
+  {{- if .Values.upstream.ingress.acmePort }}
+  # dedicated listener for port 80 of the public mail Service, so the web pages
+  # are only served through the Route; ACME reaches certbot on 8008
+  acme.conf: |
+    server {
+      listen {{ .Values.upstream.ingress.acmePort }};
+      {{- if .Values.upstream.subnet6 }}
+      listen [::]:{{ .Values.upstream.ingress.acmePort }};
+      {{- end }}
+      location ^~ /.well-known/acme-challenge/testing { return 204; }
+      location ^~ /.well-known/acme-challenge/ { proxy_pass http://127.0.0.1:8008; }
+      location / { return 404; }
+    }
+  {{- else }}
+  acme.conf: ""
+  {{- end }}

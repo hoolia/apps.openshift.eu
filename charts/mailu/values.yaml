@@ -214,6 +214,10 @@ upstream:
     # TLS on the mail ports, plain HTTP on port 80 for the Route
     tlsFlavorOverride: mail
     realIpFrom: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    # set (for example 8080) when the front end requests its own certificate (a
+    # letsencrypt TLS flavor): port 80 of the public mail Service then reaches a
+    # listener that serves only the ACME paths, and the web pages stay on the Route
+    acmePort: ""
 
   persistence:
     # ReadWriteMany: admin, dovecot, postfix, rspamd and webmail share the volume and
@@ -241,10 +245,16 @@ upstream:
     # listening ports follow mailService.ports
     extraEnvVarsCM: '{{ include "mailu.names.fullname" . }}-ports'
     extraVolumes:
+    - name: nginx-override
+      configMap:
+        name: '{{ include "mailu.names.fullname" . }}-front-nginx'
     - name: dovecot-override
       configMap:
         name: '{{ include "mailu.names.fullname" . }}-front-dovecot'
     extraVolumeMounts:
+    - name: nginx-override
+      mountPath: /etc/nginx/conf.d/acme.conf
+      subPath: acme.conf
     - name: dovecot-override
       mountPath: /overrides/dovecot/proxy.conf
       subPath: proxy.conf

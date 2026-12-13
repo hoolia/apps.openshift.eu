@@ -32,9 +32,17 @@ spec:
   externalTrafficPolicy: {{ .Values.mailService.externalTrafficPolicy }}
   {{- end }}
   selector: {{- include "mailu-wrapper.selector" (dict "context" . "component" "front") | nindent 4 }}
+  {{- if .Values.upstream.ingress.acmePort }}
+  # the front cycles until the first certificate exists; the ACME challenge and
+  # certbot's self-check must reach it through this Service during that time
+  publishNotReadyAddresses: true
+  {{- end }}
   ports:
   {{- range $ports }}
   - name: {{ .name }}
     port: {{ .port }}
     protocol: TCP
+    {{- if and (eq .name "http") $.Values.upstream.ingress.acmePort }}
+    targetPort: {{ $.Values.upstream.ingress.acmePort }}
+    {{- end }}
   {{- end }}
