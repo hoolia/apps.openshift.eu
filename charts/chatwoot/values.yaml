@@ -181,6 +181,27 @@ sso:
         memory: 16Mi
       limits:
         memory: 64Mi
+  # The Chatwoot mobile apps cannot pass the gate. On: a second Route (host below) to a
+  # proxy in the gate pod that passes the app's requests alone, straight to Chatwoot: the
+  # installation check GET /api, a sign-in with a one-time login token and no password, API
+  # calls with a Chatwoot session, and live updates. Anything else there is 404, the
+  # dashboard included, and password login stays closed. A staff member opens
+  # https://<route.hostname>/app/login/mobile on the phone, logs in with single sign-on, and
+  # the page hands the app a one-time login token. The app's session lasts
+  # sso.session.chatwootHours; leaving an allowed group does not end it before then.
+  mobileApp:
+    enabled: false
+    # host of the app's Route, the installation URL staff enter in the app; required when on
+    hostname: ""
+    # annotations of that Route, such as the cert-manager issuer for its own certificate
+    routeAnnotations: {}
+    # a chunked upload is held in memory up to 16Mi before it goes to Chatwoot
+    resources:
+      requests:
+        cpu: 5m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
   resources:
     requests:
       cpu: 10m

@@ -36,4 +36,36 @@ spec:
     name: {{ ternary "chatwoot-gate" "chatwoot-web" .Values.sso.enabled }}
     weight: 100
   wildcardPolicy: None
+{{- if and .Values.sso.enabled .Values.sso.mobileApp.enabled }}
+---
+{{- /* the mobile apps' host: their requests alone, through the proxy in the gate pod */}}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: chatwoot-mobile
+  labels:
+    app: chatwoot
+    app.kubernetes.io/name: chatwoot
+    app.kubernetes.io/component: route
+    {{- include "chatwoot.commonLabels" $ | nindent 4 }}
+    {{- with .Values.route.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.sso.mobileApp.routeAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  host: {{ include "wrapper.mobileHost" . }}
+  port:
+    targetPort: mobile
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  to:
+    kind: Service
+    name: chatwoot-gate
+    weight: 100
+  wildcardPolicy: None
+{{- end }}
 {{- end }}

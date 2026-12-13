@@ -455,4 +455,22 @@ check "token map reads the Secret" 'any(v["name"] == "token-map" and v["secret"]
 check "token map script shipped" '"token_map.py" in obj("ConfigMap", "chatwoot-scripts")["data"]'
 fails "token map needs a Secret" "sso.tokenMap.secretName is required" "${SSO[@]}" --set sso.tokenMap.enabled=true
 
+# sso.mobileApp: the mobile apps' own Route to a proxy in the gate pod, off by default
+OUT=$(render "${SSO[@]}")
+check "no mobile app by default" 'not obj("Route", "chatwoot-mobile") and not ctr("chatwoot-gate", "mobile-gate") and "mobile_gate.py" not in obj("ConfigMap", "chatwoot-scripts")["data"] and "MOBILE_HOST" not in env("chatwoot-gate", "login-bridge") and [p["name"] for p in obj("Service", "chatwoot-gate")["spec"]["ports"]] == ["http"]'
+OUT=$(render "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com \
+  --set 'sso.mobileApp.routeAnnotations.cert-manager\.io/issuer-name=le')
+check "mobile route to the proxy" 'obj("Route", "chatwoot-mobile")["spec"]["host"] == "app.example.com" and obj("Route", "chatwoot-mobile")["spec"]["to"]["name"] == "chatwoot-gate" and obj("Route", "chatwoot-mobile")["spec"]["port"]["targetPort"] == "mobile" and obj("Route", "chatwoot-mobile")["spec"]["tls"]["termination"] == "edge" and obj("Route", "chatwoot-mobile")["metadata"]["annotations"] == {"cert-manager.io/issuer-name": "le"}'
+check "gate route unchanged" 'obj("Route", "chatwoot")["spec"]["host"] == "cw.example.com" and obj("Route", "chatwoot")["spec"]["port"]["targetPort"] == "http"'
+check "mobile proxy restricted, to Chatwoot web" 'ctr("chatwoot-gate", "mobile-gate")["command"] == ["python3", "/scripts/mobile_gate.py"] and ctr("chatwoot-gate", "mobile-gate")["securityContext"]["allowPrivilegeEscalation"] is False and env("chatwoot-gate", "mobile-gate")["UPSTREAM_HOST"] == "chatwoot-web" and ctr("chatwoot-gate", "mobile-gate")["ports"] == [{"name": "mobile", "containerPort": 8085}]'
+check "mobile proxy mounts no secret" '[m["name"] for m in ctr("chatwoot-gate", "mobile-gate")["volumeMounts"]] == ["scripts"] and not any("valueFrom" in e for e in ctr("chatwoot-gate", "mobile-gate")["env"])'
+check "mobile service port" '{"name": "mobile", "port": 8085, "targetPort": "mobile"} in obj("Service", "chatwoot-gate")["spec"]["ports"]'
+check "mobile port open to the router only" '[p["port"] for p in obj("NetworkPolicy", "chatwoot-gate")["spec"]["ingress"][0]["ports"]] == [4180, 8085] and obj("NetworkPolicy", "chatwoot-gate")["spec"]["ingress"][0]["from"] == [{"namespaceSelector": {"matchLabels": {"policy-group.network.openshift.io/ingress": ""}}}]'
+check "bridge knows the app host" 'env("chatwoot-gate", "login-bridge")["MOBILE_HOST"] == "app.example.com"'
+check "mobile script shipped" '"mobile_gate.py" in obj("ConfigMap", "chatwoot-scripts")["data"]'
+check "mobile app opens no gate path" 'not public("GET", "/api") and not public("POST", "/auth/sign_in") and not public("GET", "/api/v1/profile") and not public("GET", "/app/login/mobile")'
+fails "mobile app needs a host" "sso.mobileApp.hostname is required" "${SSO[@]}" --set sso.mobileApp.enabled=true
+fails "mobile app host is its own" "must differ from route.hostname" "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=cw.example.com
+fails "mobile app needs the gate" "sso.mobileApp.enabled needs sso.enabled" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com
+
 [ $fail = 0 ] && echo "PASS charts/chatwoot render" || exit 1

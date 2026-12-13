@@ -328,6 +328,51 @@ class BridgeTest(unittest.TestCase):
     def test_health(self):
         self.assertEqual(self.get("/healthz")[0], 200)
 
+    # --- the mobile app's login: the one-time token as a deep link to the app
+
+    def mobile(self, headers):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.httpd = bridge.server(self.config(MOBILE_HOST="App.Example.com"))
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        return self.get("/app/login/mobile", headers)
+
+    def test_mobile_page_hands_the_token_to_the_app(self):
+        status, headers, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
+                                             ("X-Forwarded-Groups", "acme-chatwoot")])
+        self.assertEqual(status, 200)
+        self.assertIn('href="chatwootapp://auth/saml?email=ann%40example.com&amp;sso_auth_token=' + SSO_TOKEN + '"', body)
+        self.assertIn("<code>app.example.com</code>", body)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertEqual([c[1] for c in self.platform_calls()][-1], "/platform/api/v1/users/7/login")
+        self.assertNotIn(SSO_TOKEN, self.log.getvalue())
+
+    def test_mobile_page_checks_the_identity_like_the_login(self):
+        status, _, body = self.mobile([("X-Forwarded-Email", "ann@example.com"), ("X-Forwarded-Groups", "other")])
+        self.assertEqual(status, 403)
+        self.assertNotIn("chatwootapp", body)
+        self.assertEqual(self.platform_calls(), [])
+
+    def test_mobile_page_refuses_a_link_to_another_host(self):
+        self.state["link"] = "https://evil.example.org/app/login?email=ann%40example.com&sso_auth_token=" + SSO_TOKEN
+        status, _, body = self.mobile([("X-Forwarded-Email", "ann@example.com"), ("X-Forwarded-Groups", "acme-chatwoot")])
+        self.assertEqual(status, 502)
+        self.assertNotIn(SSO_TOKEN, body)
+
+    def test_without_mobile_host_the_mobile_path_is_the_login(self):
+        status, headers, _ = self.get("/app/login/mobile", [("X-Forwarded-Email", "ann@example.com"),
+                                                            ("X-Forwarded-Groups", "acme-chatwoot")])
+        self.assertEqual((status, headers["Location"]), (302, "/app/login"))
+        self.assertEqual(self.platform_calls(), [])
+
+    def test_config_refuses_a_mobile_host_that_is_no_host(self):
+        for value in ("https://app.example.com", "app.example.com/x", "app"):
+            with self.assertRaises(ValueError):
+                self.config(MOBILE_HOST=value)
+
     def test_config_refuses_plain_http_frontend(self):
         with self.assertRaises(ValueError):
             self.config(FRONTEND_URL="http://cw.example.com")
