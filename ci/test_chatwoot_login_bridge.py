@@ -341,7 +341,7 @@ class BridgeTest(unittest.TestCase):
         status, headers, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
                                              ("X-Forwarded-Groups", "acme-chatwoot")])
         self.assertEqual(status, 200)
-        self.assertIn('href="chatwootapp://auth/saml?email=ann%40example.com&amp;sso_auth_token=%s"' % SSO_TOKEN, body)
+        self.assertIn('href="chatwootapp://auth/saml?email=ann%40example.com&amp;sso_auth_token=' + SSO_TOKEN + '"', body)
         self.assertIn("<code>app.example.com</code>", body)
         self.assertEqual(headers["Cache-Control"], "no-store")
         self.assertEqual(headers["X-Frame-Options"], "DENY")

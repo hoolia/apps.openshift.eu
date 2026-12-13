@@ -2,6 +2,7 @@
 
 python3 -m unittest ci/test_chatwoot_mobile_gate.py
 """
+import base64
 import http.client
 import http.server
 import importlib.util
@@ -136,8 +137,9 @@ class MobileGateTest(unittest.TestCase):
 
     def test_websocket_is_tunnelled(self):
         sock = socket.create_connection(("127.0.0.1", self.proxy.server_address[1]), timeout=10)
+        key = base64.b64encode(b"sixteen byte key")
         sock.sendall(b"GET /cable HTTP/1.1\r\nHost: app.example.com\r\nUpgrade: websocket\r\n"
-                     b"Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                     b"Connection: Upgrade\r\nSec-WebSocket-Key: " + key + b"\r\n"
                      b"Sec-WebSocket-Version: 13\r\nCookie: x=y\r\n\r\n")
         head = b""
         while b"\r\n\r\n" not in head:
@@ -160,7 +162,7 @@ class MobileGateTest(unittest.TestCase):
                        {"email": "ann@example.com", "sso_auth_token": "short"},
                        {"sso_auth_token": TOKEN}):
             self.assertEqual(self.sign_in(fields)[0], 403, fields)
-        self.assertEqual(self.sign_in("email=a%40b.c&sso_auth_token=%s&sso_auth_token=%s" % (TOKEN, TOKEN),
+        self.assertEqual(self.sign_in("email=a%40b.c&sso_auth_token=" + TOKEN + "&sso_auth_token=" + TOKEN,
                                       "application/x-www-form-urlencoded")[0], 403)
         self.assertEqual(self.sign_in(["email"])[0], 403)
         self.assertEqual(self.call("POST", "/auth/sign_in", [("Content-Type", "text/plain")], b"x")[0], 403)
