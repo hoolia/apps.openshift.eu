@@ -16,7 +16,7 @@ identity provider can deliver to or verify, so no login of a person can match it
 
 {{/* Stops a render whose values cannot work. */}}
 {{- define "wrapper.validate" -}}
-{{- if hasKey .Values.sso "stripAuthorization" }}
+{{- if .Values.sso.stripAuthorization }}
 {{- fail "sso.stripAuthorization was removed in chart 0.17.0 and no longer passes a workload's API calls: use sso.tokenMap (release-notes/chatwoot/0.17.0.md)" }}
 {{- end }}
 {{- if and .Values.sso.mobileApp.enabled (not .Values.sso.enabled) }}
