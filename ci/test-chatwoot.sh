@@ -455,6 +455,8 @@ check "token map reads the Secret" 'any(v["name"] == "token-map" and v["secret"]
 check "token map script shipped" '"token_map.py" in obj("ConfigMap", "chatwoot-scripts")["data"]'
 fails "token map needs a Secret" "sso.tokenMap.secretName is required" "${SSO[@]}" --set sso.tokenMap.enabled=true
 fails "removed stripAuthorization is refused" "sso.stripAuthorization was removed" "${SSO[@]}" --set sso.stripAuthorization.enabled=true
+OUT=$(render "${SSO[@]}" --set sso.stripAuthorization=null)
+check "stripAuthorization removed with null renders" '"--upstream=http://chatwoot-web:3000/" in args()'
 OUT=$(render "${SSO[@]}" --set sso.tokenMap.enabled=true --set sso.tokenMap.secretName=cw-tokens --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com)
 check "token map kept with the mobile app" '"--upstream=http://127.0.0.1:8084/api/" in args() and ctr("chatwoot-gate", "token-map") and ctr("chatwoot-gate", "mobile-gate")'
 
