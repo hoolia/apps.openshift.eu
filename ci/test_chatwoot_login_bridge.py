@@ -330,12 +330,27 @@ class BridgeTest(unittest.TestCase):
 
     # --- the mobile app's login: the one-time token as a deep link to the app
 
-    def mobile(self, headers):
+    def mobile(self, headers, path="/app/login/mobile?ready=1"):
         self.httpd.shutdown()
         self.httpd.server_close()
         self.httpd = bridge.server(self.config(MOBILE_HOST="App.Example.com"))
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        return self.get("/app/login/mobile", headers)
+        return self.get(path, headers)
+
+    def test_mobile_first_step_mints_no_token(self):
+        for path in ("/app/login/mobile", "/app/login/mobile?ready=0", "/app/login/mobile?ready=1&ready=1"):
+            status, _, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
+                                           ("X-Forwarded-Groups", "acme-chatwoot")], path)
+            self.assertEqual(status, 200, path)
+            self.assertIn('href="/app/login/mobile?ready=1"', body)
+            self.assertIn("<code>app.example.com</code>", body)
+            self.assertNotIn("chatwootapp", body)
+        self.assertEqual(self.platform_calls(), [])
+
+    def test_mobile_first_step_checks_the_identity(self):
+        status, _, _ = self.mobile([("X-Forwarded-Email", "ann@example.com"), ("X-Forwarded-Groups", "other")],
+                                   "/app/login/mobile")
+        self.assertEqual(status, 403)
 
     def test_mobile_page_hands_the_token_to_the_app(self):
         status, headers, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
