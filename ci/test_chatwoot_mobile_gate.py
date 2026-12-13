@@ -289,6 +289,34 @@ class MobileGateTest(unittest.TestCase):
             self.assertTrue(out.startswith(b"HTTP/1.1 400"), (extra, out[:40]))
         self.assertEqual(FakeChatwoot.seen, [])
 
+    def test_bodies_are_limited_before_they_are_read(self):
+        # nothing of the announced body is sent: an answer proves it was not waited for
+        out = self.raw(b"GET /api HTTP/1.1\r\nHost: a\r\nContent-Length: 2000000000\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:40])
+        out = self.raw(b"POST /api/v1/x HTTP/1.1\r\nHost: a\r\naccess-token: at\r\nclient: cl\r\nuid: u\r\n"
+                       b"Content-Length: 2000000000\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 413"), out[:40])
+        out = self.raw(b"DELETE /api/v1/notification_subscriptions HTTP/1.1\r\nHost: a\r\naccess-token: at\r\n"
+                       b"client: cl\r\nuid: u\r\nContent-Length: 100000\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 413"), out[:40])
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_a_body_with_a_length_streams_through(self):
+        body = b"x" * (300 * 1024)
+        status, _, data = self.call("POST", "/api/v1/accounts/1/conversations/1/messages", SESSION, body)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(json.loads(data)["body"]), len(body))
+
+    def test_live_connections_per_client_are_capped(self):
+        key = base64.b64encode(b"sixteen byte key")
+        with unittest.mock.patch.object(gate, "MAX_TUNNELS_PER_CLIENT", 0):
+            out = self.raw(b"GET /cable HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                           b"Sec-WebSocket-Key: " + key + b"\r\nSec-WebSocket-Version: 13\r\n"
+                           b"X-Forwarded-For: 198.51.100.1, 203.0.113.7\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 429"), out[:40])
+        self.assertEqual(FakeChatwoot.seen, [])
+        self.assertEqual(self.proxy._tunnels, {})
+
     def test_cable_without_upgrade_is_refused(self):
         self.assertEqual(self.call("GET", "/cable")[0], 400)
         self.assertEqual(FakeChatwoot.seen, [])

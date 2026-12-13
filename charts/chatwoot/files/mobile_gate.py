@@ -24,7 +24,9 @@ and a body with an ambiguous length are refused.
 Standard library only. Configuration from the environment:
   UPSTREAM_HOST, UPSTREAM_PORT  Chatwoot web, default chatwoot-web:3000
   LISTEN_HOST, LISTEN_PORT      default 0.0.0.0:8085
-  MAX_CONNECTIONS               open client connections at most, default 200
+  MAX_CONNECTIONS               open client connections at most, default 1000
+  MAX_TUNNELS_PER_CLIENT        open live-update connections of one client address
+                                (the router's last X-Forwarded-For hop), default 20
 """
 from __future__ import annotations
 
@@ -44,7 +46,8 @@ UPSTREAM_HOST = os.environ.get("UPSTREAM_HOST", "chatwoot-web")
 UPSTREAM_PORT = int(os.environ.get("UPSTREAM_PORT", "3000"))
 LISTEN_HOST = os.environ.get("LISTEN_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8085"))
-MAX_CONNECTIONS = int(os.environ.get("MAX_CONNECTIONS", "200"))
+MAX_CONNECTIONS = int(os.environ.get("MAX_CONNECTIONS", "1000"))
+MAX_TUNNELS_PER_CLIENT = int(os.environ.get("MAX_TUNNELS_PER_CLIENT", "20"))
 TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "120"))
 CLIENT_TIMEOUT = 60
 # an idle live-update connection is closed after this; the app reconnects
@@ -52,8 +55,12 @@ TUNNEL_IDLE = 600
 CHUNK = 64 * 1024
 # a sign-in body is an email and a token; anything larger is not one
 MAX_SIGN_IN = 4096
-# a chunked body is collected before it is sent: Chatwoot's attachment limit and some room
-MAX_CHUNKED = 48 * 1024 * 1024
+# a body with a length streams through, up to Chatwoot's attachment limit and some room
+MAX_BODY = 48 * 1024 * 1024
+# a chunked body is collected in memory before it is sent: smaller
+MAX_CHUNKED = 16 * 1024 * 1024
+# a DELETE carries at most a small JSON body (the push device to remove)
+MAX_DELETE = 64 * 1024
 # the only client headers Chatwoot gets
 PASS = {"host", "user-agent", "accept", "accept-language", "content-type",
         "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-port",
@@ -193,16 +200,23 @@ class Handler(BaseHTTPRequestHandler):
         allowed = PASS | set(extra)
         return [(k, v) for k, v in self.headers.items() if k.lower() in allowed]
 
-    def _body(self) -> bytes:
-        """The whole request body, by its one length or its chunks."""
+    def _body(self) -> tuple[bytes | None, int]:
+        """(chunked body, 0) or (None, length to stream); checked before anything is read."""
         length = self.headers.get("Content-Length")
-        if length is not None:
-            return self.rfile.read(int(length)) if int(length) else b""
-        if self.headers.get("Transfer-Encoding"):
-            return self._read_chunked()
-        return b""
+        chunked = bool(self.headers.get("Transfer-Encoding"))
+        size = int(length) if length is not None else 0
+        if self.command in ("GET", "HEAD"):
+            if size or chunked:
+                raise Refused(400, "no body on %s" % self.command)
+            return b"", 0
+        limit = MAX_DELETE if self.command == "DELETE" else MAX_BODY
+        if size > limit:
+            raise Refused(413, "body too large")
+        if chunked:
+            return self._read_chunked(min(limit, MAX_CHUNKED)), 0
+        return None, size
 
-    def _read_chunked(self) -> bytes:
+    def _read_chunked(self, limit: int) -> bytes:
         data = bytearray()
         while True:
             line = self.rfile.readline(1024).split(b";", 1)[0].strip()
@@ -214,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
                 while self.rfile.readline(1024) not in (b"\r\n", b"\n", b""):
                     pass
                 return bytes(data)
-            if len(data) + size > MAX_CHUNKED:
+            if len(data) + size > limit:
                 raise Refused(413, "body too large")
             data += self.rfile.read(size)
             if self.rfile.readline(3) not in (b"\r\n", b"\n"):
@@ -239,12 +253,14 @@ class Handler(BaseHTTPRequestHandler):
     def _session(self, path: str, query: str) -> None:
         if not session(self.headers):
             raise Refused(401, "sign in first")
-        return self._send(path, query, self._headers(SESSION), self._body())
+        return self._send(path, query, self._headers(SESSION), *self._body())
 
     def _forward(self, path: str, query: str) -> None:
-        return self._send(path, query, self._headers(), self._body())
+        return self._send(path, query, self._headers(), *self._body())
 
-    def _send(self, path: str, query: str, headers: list[tuple[str, str]], body: bytes) -> None:
+    def _send(self, path: str, query: str, headers: list[tuple[str, str]], body: bytes | None,
+              stream: int = 0) -> None:
+        """One request to Chatwoot: body in memory, or stream bytes read from the client."""
         conn = http.client.HTTPConnection(UPSTREAM_HOST, UPSTREAM_PORT, timeout=TIMEOUT)
         started = False
         try:
@@ -252,9 +268,17 @@ class Handler(BaseHTTPRequestHandler):
                             skip_host=True, skip_accept_encoding=True)
             for name, value in headers:
                 conn.putheader(name, value)
-            if body or self.command in ("POST", "PUT", "PATCH"):
-                conn.putheader("Content-Length", str(len(body)))
+            size = stream if body is None else len(body)
+            if size or self.command in ("POST", "PUT", "PATCH"):
+                conn.putheader("Content-Length", str(size))
             conn.endheaders(body or None)
+            remaining = stream if body is None else 0
+            while remaining > 0:
+                data = self.rfile.read(min(CHUNK, remaining))
+                if not data:
+                    raise ConnectionError("client body ended early")
+                conn.send(data)
+                remaining -= len(data)
             resp = conn.getresponse()
             started = True
             self.send_response(resp.status, resp.reason)
@@ -294,6 +318,16 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(400, "websocket only")
         if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
             raise Refused(400, "websocket only")
+        # the router appends the client's address as the last hop
+        client_key = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
+        if not self.server.tunnel_open(client_key):
+            raise Refused(429, "too many live connections")
+        try:
+            return self._pipe(path, query)
+        finally:
+            self.server.tunnel_closed(client_key)
+
+    def _pipe(self, path: str, query: str) -> None:
         try:
             upstream = socket.create_connection((UPSTREAM_HOST, UPSTREAM_PORT), timeout=TIMEOUT)
         except OSError as err:
@@ -359,6 +393,23 @@ class Server(ThreadingHTTPServer):
     def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
         super().__init__(*args, **kwargs)
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._tunnels: dict[str, int] = {}
+        self._tunnel_lock = threading.Lock()
+
+    def tunnel_open(self, key: str) -> bool:
+        with self._tunnel_lock:
+            if self._tunnels.get(key, 0) >= MAX_TUNNELS_PER_CLIENT:
+                return False
+            self._tunnels[key] = self._tunnels.get(key, 0) + 1
+            return True
+
+    def tunnel_closed(self, key: str) -> None:
+        with self._tunnel_lock:
+            left = self._tunnels.get(key, 1) - 1
+            if left > 0:
+                self._tunnels[key] = left
+            else:
+                self._tunnels.pop(key, None)
 
     def process_request(self, request, client_address) -> None:  # noqa: ANN001
         if not self._slots.acquire(blocking=False):

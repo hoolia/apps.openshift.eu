@@ -195,12 +195,13 @@ sso:
     hostname: ""
     # annotations of that Route, such as the cert-manager issuer for its own certificate
     routeAnnotations: {}
+    # a chunked upload is held in memory up to 16Mi before it goes to Chatwoot
     resources:
       requests:
         cpu: 5m
-        memory: 16Mi
+        memory: 32Mi
       limits:
-        memory: 64Mi
+        memory: 128Mi
   resources:
     requests:
       cpu: 10m
