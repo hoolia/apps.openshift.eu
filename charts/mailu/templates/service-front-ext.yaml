@@ -37,4 +37,7 @@ spec:
   - name: {{ .name }}
     port: {{ .port }}
     protocol: TCP
+    {{- if and (eq .name "http") $.Values.upstream.ingress.acmePort }}
+    targetPort: {{ $.Values.upstream.ingress.acmePort }}
+    {{- end }}
   {{- end }}

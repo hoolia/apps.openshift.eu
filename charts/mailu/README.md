@@ -52,13 +52,22 @@ Read the webmail address and the password of the first account (`admin@<domain>`
 | `imapsync.enabled` | `false` | Page to copy mailboxes from another mail server. |
 
 Web access goes through the Route: the router ends TLS and sends plain HTTP to the mail
-front end. Webmail is at `/webmail`, the admin interface at `/admin`. To serve the web
-pages on the mail address itself, set `mailService.ports.http` and
-`mailService.ports.https` to true.
+front end. Webmail is at `/webmail`, the admin interface at `/admin`. The web pages are
+not served on the mail address: with `upstream.ingress.acmePort` set (for example 8080),
+port 80 of the mail address reaches a listener that serves only the ACME paths and
+everything else answers 404.
 
-Without `certificate.enabled` the mail ports use a certificate of the cluster's internal
-service CA. Mail clients and other mail servers do not trust it. Set `certificate.enabled`
-before real use.
+The front end can request a Let's Encrypt certificate for the mail ports itself: set a
+letsencrypt TLS flavor, for example `upstream.ingress.tlsFlavorOverride: mail-letsencrypt`,
+together with `mailService.ports.http: true` and `upstream.ingress.acmePort`. It runs
+certbot in ACME HTTP-01 mode; this works once the mail host name resolves in public DNS
+and port 80 reaches the mail Service, and the front end restarts until the first
+certificate is there. A name that public DNS cannot reach needs `certificate.enabled`
+with a DNS-01 issuer and the TLS flavor `mail` instead.
+
+Without `certificate.enabled` and a letsencrypt flavor the mail ports use a certificate
+of the cluster's internal service CA. Mail clients and other mail servers do not trust
+it. Set `certificate.enabled` before real use.
 
 A client from the networks in `upstream.subnet` (inside the cluster) may log in without
 TLS, as Mailu's own containers do. A mail client in the same project uses the front end's
