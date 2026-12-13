@@ -454,6 +454,9 @@ check "token map local only, restricted" 'ctr("chatwoot-gate", "token-map")["com
 check "token map reads the Secret" 'any(v["name"] == "token-map" and v["secret"]["secretName"] == "cw-tokens" for v in pod("chatwoot-gate")["volumes"]) and {e["name"]: e.get("value") for e in ctr("chatwoot-gate", "token-map")["env"]}["TOKEN_MAP_FILE"] == "/etc/chatwoot-token-map/tokens.json"'
 check "token map script shipped" '"token_map.py" in obj("ConfigMap", "chatwoot-scripts")["data"]'
 fails "token map needs a Secret" "sso.tokenMap.secretName is required" "${SSO[@]}" --set sso.tokenMap.enabled=true
+fails "removed stripAuthorization is refused" "sso.stripAuthorization was removed" "${SSO[@]}" --set sso.stripAuthorization.enabled=true
+OUT=$(render "${SSO[@]}" --set sso.tokenMap.enabled=true --set sso.tokenMap.secretName=cw-tokens --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com)
+check "token map kept with the mobile app" '"--upstream=http://127.0.0.1:8084/api/" in args() and ctr("chatwoot-gate", "token-map") and ctr("chatwoot-gate", "mobile-gate")'
 
 # sso.mobileApp: the mobile apps' own Route to a proxy in the gate pod, off by default
 OUT=$(render "${SSO[@]}")
