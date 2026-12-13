@@ -211,6 +211,11 @@ spec:
   - ports:
     - protocol: TCP
       port: 4180
+    {{- if .Values.sso.mobileApp.enabled }}
+    # the mobile apps' proxy, Route chatwoot-mobile
+    - protocol: TCP
+      port: 8085
+    {{- end }}
     from:
     - namespaceSelector:
         matchLabels:

@@ -16,6 +16,9 @@ identity provider can deliver to or verify, so no login of a person can match it
 
 {{/* Stops a render whose values cannot work. */}}
 {{- define "wrapper.validate" -}}
+{{- if and .Values.sso.mobileApp.enabled (not .Values.sso.enabled) }}
+{{- fail "sso.mobileApp.enabled needs sso.enabled: without the gate the app reaches Chatwoot on route.hostname" }}
+{{- end }}
 {{- if .Values.draftAgent.enabled }}
 {{- if or .Values.agentBridge.remoteUrl .Values.agentBridge.standalone.enabled }}
 {{- fail "draftAgent.enabled needs the bridge in this release: no agentBridge.remoteUrl or agentBridge.standalone.enabled" }}
@@ -595,4 +598,13 @@ skip-auth-route rules (METHOD=regex). Everything else needs a login.
 {{- $r = append $r "POST=^/api/v1/accounts/[0-9]+/conversations/[0-9]+/(messages|toggle_status|custom_attributes)$" -}}
 {{- end -}}
 {{- toJson $r -}}
+{{- end }}
+
+{{- /* host of the mobile apps' Route: required, and never the gate's own host */ -}}
+{{- define "wrapper.mobileHost" -}}
+{{- $h := required "sso.mobileApp.hostname is required with sso.mobileApp.enabled" .Values.sso.mobileApp.hostname -}}
+{{- if eq $h .Values.route.hostname -}}
+{{- fail "sso.mobileApp.hostname must differ from route.hostname" -}}
+{{- end -}}
+{{- $h -}}
 {{- end }}

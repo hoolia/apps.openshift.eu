@@ -161,6 +161,11 @@ spec:
           value: /etc/chatwoot-platform/platform-token
         - name: LISTEN_PORT
           value: "8081"
+        {{- if .Values.sso.mobileApp.enabled }}
+        # /app/login/mobile hands the mobile app a one-time login token for this host
+        - name: MOBILE_HOST
+          value: {{ include "wrapper.mobileHost" . | quote }}
+        {{- end }}
         - name: PYTHONUNBUFFERED
           value: "1"
         # no ports: it listens on 127.0.0.1 only
@@ -211,6 +216,37 @@ spec:
           periodSeconds: 15
         resources:
           {{- toYaml .Values.sso.tokenMap.resources | nindent 10 }}
+      {{- end }}
+      {{- if .Values.sso.mobileApp.enabled }}
+      # the mobile apps' way in (Route chatwoot-mobile): their requests alone, straight to
+      # Chatwoot, which checks the session; never the dashboard, never a password login
+      - name: mobile-gate
+        image: {{ .Values.loginBridge.image }}
+        command: ["python3", "/scripts/mobile_gate.py"]
+        env:
+        - name: UPSTREAM_HOST
+          value: chatwoot-web
+        - name: UPSTREAM_PORT
+          value: "3000"
+        - name: LISTEN_PORT
+          value: "8085"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        ports:
+        - name: mobile
+          containerPort: 8085
+        securityContext:
+          {{- include "wrapper.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: mobile
+          periodSeconds: 15
+        resources:
+          {{- toYaml .Values.sso.mobileApp.resources | nindent 10 }}
       {{- end }}
       {{- if .Values.copilotPanel.enabled }}
       - name: agent-panel
@@ -351,5 +387,10 @@ spec:
   - name: http
     port: 4180
     targetPort: proxy
+  {{- if .Values.sso.mobileApp.enabled }}
+  - name: mobile
+    port: 8085
+    targetPort: mobile
+  {{- end }}
 {{- end }}
 {{- end }}

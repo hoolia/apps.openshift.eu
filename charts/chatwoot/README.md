@@ -123,6 +123,53 @@ The token map is the JSON object `{"<clientId>": "<api_access_token>"}` under ke
 password manager and synced by an ExternalSecret. The proxy reads it again when it changes.
 The workload never holds a Chatwoot token.
 
+### Mobile apps
+
+The Chatwoot mobile apps cannot pass the gate: they check the installation with `GET /api`
+and then send Chatwoot's own session headers. With `sso.mobileApp.enabled`, a second Route
+on host `sso.mobileApp.hostname` leads to a proxy in the gate pod (`mobile_gate.py`, port
+8085) that sends these requests straight to Chatwoot and answers everything else itself:
+
+| Request on the app's host | Result |
+|---|---|
+| `GET /api` | passed on: the app's installation check |
+| `POST /auth/sign_in` with exactly `email` and a 64-character `sso_auth_token` | passed on |
+| `POST /auth/sign_in` with a password, an MFA code or any other field | 403: password login stays closed |
+| `/api/v1/`, `/api/v2/`, `GET /auth/validate_token`, `DELETE /auth/sign_out` with `access-token`, `client` and `uid` | passed on; Chatwoot checks the session |
+| the same without those three headers | 401 |
+| `GET /cable` as a WebSocket | passed on: live updates |
+| anything else, the dashboard included | 404 |
+
+The proxy never passes `Authorization`, `api_access_token`, cookies or user headers: an
+API token works on `route.hostname` only, behind single sign-on.
+
+```mermaid
+sequenceDiagram
+    participant B as phone browser
+    participant G as https://hostname (gate)
+    participant A as Chatwoot app
+    participant M as https://mobileApp.hostname
+    participant C as Chatwoot
+    A->>M: GET /api (installation URL)
+    M->>C: passed on
+    B->>G: GET /app/login/mobile
+    G->>B: single sign-on login, then a page with the deep link
+    B->>A: chatwootapp://auth/saml?email=...&sso_auth_token=...
+    A->>M: POST /auth/sign_in {email, sso_auth_token}
+    M->>C: passed on
+    C-->>A: session headers
+    A->>M: /api/v1/... and /cable with the session
+```
+
+To log in, staff enter `sso.mobileApp.hostname` as the installation URL in the app, then
+open `https://<route.hostname>/app/login/mobile` on the same phone and tap the button. The
+login bridge checks the same groups and denied addresses as for the dashboard and puts the
+user's one-time login token (valid five minutes, usable once) into the link. The app keeps
+its session for `sso.session.chatwootHours`; leaving an allowed group does not end it
+before then, so deactivate a departing user's Chatwoot account as well. Tapping the link
+before entering the installation URL sends the token to the app's default installation,
+the vendor's cloud, while it is still valid here: the page names the order.
+
 ### Customer page
 
 With `sso.public.customerPage.enabled`, `GET /` of the host is a page for customers instead

@@ -39,6 +39,10 @@ data:
     {{- .Files.Get "files/login_bridge.py" | nindent 4 }}
   token_map.py: |
     {{- .Files.Get "files/token_map.py" | nindent 4 }}
+  {{- if .Values.sso.mobileApp.enabled }}
+  mobile_gate.py: |
+    {{- .Files.Get "files/mobile_gate.py" | nindent 4 }}
+  {{- end }}
   {{- end }}
   {{- if .Values.odoo.enabled }}
   odoo_bridge.py: |

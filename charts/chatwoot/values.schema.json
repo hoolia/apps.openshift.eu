@@ -244,6 +244,30 @@
             }
           }
         },
+        "mobileApp": {
+          "type": "object",
+          "title": "Chatwoot mobile apps",
+          "description": "On: a second Route to a proxy that passes the mobile app's requests alone (GET /api, a one-time token sign-in without password, API calls with a Chatwoot session, live updates); /app/login/mobile hands the app a login token after single sign-on.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "title": "Mobile app access"
+            },
+            "hostname": {
+              "type": "string",
+              "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+              "title": "Host of the app's Route"
+            },
+            "routeAnnotations": {
+              "type": "object",
+              "title": "Annotations of the app's Route"
+            },
+            "resources": {
+              "type": "object",
+              "title": "Resources"
+            }
+          }
+        },
         "session": {
           "type": "object",
           "properties": {

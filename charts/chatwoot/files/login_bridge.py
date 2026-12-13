@@ -17,12 +17,15 @@ Standard library only. Configuration from the environment:
                        empty: new users are agents and existing roles stay
   RESERVED_EMAILS      comma separated; never logged in (the break-glass super admin)
   PLATFORM_TOKEN_FILE  file with the Platform App access token
+  MOBILE_HOST          host of the mobile apps' Route; set: GET /app/login/mobile hands
+                       the one-time login token to the Chatwoot app on this device
 
 Never a login for an address under the reserved domain .invalid or in RESERVED_EMAILS,
 and never for a super admin: Chatwoot refuses those (chart_initializer.rb) and the bridge
 answers 403.
   LISTEN_PORT          default 8081
 """
+import html
 import http.client
 import http.server
 import json
@@ -39,6 +42,24 @@ LOG = logging.getLogger("login-bridge")
 EMAIL = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
                    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
 TOKEN = re.compile(r"^[0-9a-f]{64}$")
+HOST = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
+# the deep link the Chatwoot mobile apps complete a single sign-on login with
+APP_LINK = "chatwootapp://auth/saml?"
+MOBILE_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chatwoot app login</title>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
+a.button{display:inline-block;padding:.8rem 1.4rem;background:#1f93ff;color:#fff;border-radius:.4rem;text-decoration:none;font-weight:600}
+code{background:#eee;padding:.1rem .3rem;border-radius:.2rem}</style></head>
+<body><h1>Log in to the Chatwoot app</h1>
+<ol><li>Open this page on the phone that has the Chatwoot app.</li>
+<li>In the app, enter <code>%(host)s</code> as the installation URL first.</li>
+<li>Tap the button within five minutes. The link works once.</li></ol>
+<p><a class="button" href="%(link)s">Open in the Chatwoot app</a></p>
+<p>The app stays logged in for the session time of this Chatwoot. Then open this page again.</p>
+</body></html>
+"""
 LOOPBACK = {"127.0.0.1", "::1"}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
        "transfer-encoding", "upgrade", "content-length"}
@@ -78,6 +99,9 @@ class Config:
         self.reserved = {e.strip().lower() for e in env.get("RESERVED_EMAILS", "").split(",") if e.strip()}
         self.token_file = env["PLATFORM_TOKEN_FILE"]
         self.port = int(env.get("LISTEN_PORT", "8081"))
+        self.mobile_host = env.get("MOBILE_HOST", "").strip().lower()
+        if self.mobile_host and not HOST.match(self.mobile_host):
+            raise ValueError("MOBILE_HOST must be a host name")
 
     def token(self):
         # read on every call, so a rotated Secret needs no restart
@@ -200,6 +224,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         parts = urllib.parse.urlsplit(self.path)
         if parts.path == "/healthz" and self.client_address[0] in LOOPBACK:
             return self._plain(200, "ok")
+        if parts.path == "/app/login/mobile" and self.cfg.mobile_host:
+            return self._mobile()
         if parts.path.startswith("/app/login/") and ".." not in parts.path:
             # other login screens of the dashboard (its SAML page): the one login is ours
             self.send_response(302)
@@ -234,6 +260,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def _mobile(self):
+        """A page with the deep link that logs the Chatwoot app on this device in."""
+        try:
+            email, name, role = identity(self.headers, self.client_address[0], self.cfg)
+        except Denied as e:
+            LOG.warning("app login refused: %s", e)
+            return self._plain(403, "Access denied.")
+        try:
+            link = login_link(self.cfg, email, name, role)
+        except Refused as e:
+            LOG.warning("app login of %s refused by Chatwoot: %s", email, e)
+            return self._plain(403, "Access denied.")
+        except (Upstream, OSError) as e:
+            LOG.error("app login of %s failed: %s", email, e)
+            return self._plain(502, "Chatwoot is not reachable. Try again in a minute.")
+        # check_link proved the query: exactly this email and a token
+        app_link = APP_LINK + urllib.parse.urlsplit(link).query
+        body = (MOBILE_PAGE % {"host": html.escape(self.cfg.mobile_host),
+                               "link": html.escape(app_link, quote=True)}).encode()
+        LOG.info("app login of %s", email)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+        return None
 
     def _pass_through(self, query):
         """The browser follows its login link: fetch the login page from Chatwoot."""
