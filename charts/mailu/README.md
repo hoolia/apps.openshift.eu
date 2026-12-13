@@ -62,7 +62,9 @@ letsencrypt TLS flavor, for example `upstream.ingress.tlsFlavorOverride: mail-le
 together with `mailService.ports.http: true` and `upstream.ingress.acmePort`. It runs
 certbot in ACME HTTP-01 mode; this works once the mail host name resolves in public DNS
 and port 80 reaches the mail Service, and the front end restarts until the first
-certificate is there. A name that public DNS cannot reach needs `certificate.enabled`
+certificate is there. During that time the mail Service also routes to a not-ready front
+end (`publishNotReadyAddresses`), because the ACME challenge must reach the front end
+while it is not yet Ready. A name that public DNS cannot reach needs `certificate.enabled`
 with a DNS-01 issuer and the TLS flavor `mail` instead.
 
 Without `certificate.enabled` and a letsencrypt flavor the mail ports use a certificate
