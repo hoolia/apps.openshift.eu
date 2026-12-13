@@ -44,6 +44,36 @@
               "title": "Storage class"
             }
           }
+        },
+        "ingress": {
+          "type": "object",
+          "properties": {
+            "tlsFlavorOverride": {
+              "type": "string",
+              "enum": [
+                "mail-letsencrypt",
+                "mail"
+              ],
+              "description": "TLS flavor of the mail ports. mail-letsencrypt: the front end requests a Let's Encrypt certificate itself over ACME HTTP-01 on the mail Service. mail: TLS from certificate.enabled."
+            },
+            "acmePort": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ],
+              "description": "Port of a dedicated nginx listener that serves only the ACME paths; port 80 of the mail Service targets it. Empty string: no listener, the web pages follow the mail Service port 80."
+            }
+          },
+          "required": []
         }
       }
     },
