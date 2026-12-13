@@ -259,11 +259,20 @@ class Handler(BaseHTTPRequestHandler):
             upstream.close()
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:  # noqa: ANN001 - stdlib signature
+        # the router closes idle keep-alive connections: no traceback for a closed client
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(),
                         format="%(levelname)s %(message)s", stream=sys.stderr)
-    server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), Handler)
-    server.daemon_threads = True
+    server = Server((LISTEN_HOST, LISTEN_PORT), Handler)
     logging.info("mobile gate on %s:%d", LISTEN_HOST, LISTEN_PORT)
     server.serve_forever()
     return 0

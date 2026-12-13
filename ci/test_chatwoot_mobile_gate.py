@@ -12,6 +12,7 @@ import socket
 import sys
 import threading
 import unittest
+import unittest.mock
 
 # the module lives in the chart: a __pycache__ there would be packaged with it
 sys.dont_write_bytecode = True
@@ -67,8 +68,7 @@ class MobileGateTest(unittest.TestCase):
         cls.upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeChatwoot)
         threading.Thread(target=cls.upstream.serve_forever, daemon=True).start()
         gate.UPSTREAM_HOST, gate.UPSTREAM_PORT = "127.0.0.1", cls.upstream.server_address[1]
-        cls.proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), gate.Handler)
-        cls.proxy.daemon_threads = True
+        cls.proxy = gate.Server(("127.0.0.1", 0), gate.Handler)
         threading.Thread(target=cls.proxy.serve_forever, daemon=True).start()
 
     @classmethod
@@ -185,6 +185,14 @@ class MobileGateTest(unittest.TestCase):
                              ("GET", "/widget"), ("GET", "/oauth2/sign_in")):
             self.assertEqual(self.call(method, path, SESSION)[0], 404, path)
         self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_a_closed_client_leaves_no_traceback(self):
+        try:
+            raise ConnectionResetError(104, "Connection reset by peer")
+        except ConnectionResetError:
+            with unittest.mock.patch("sys.stderr") as err:
+                self.proxy.handle_error(None, ("127.0.0.1", 1))
+        self.assertFalse(err.write.called)
 
     def test_cable_without_upgrade_is_refused(self):
         self.assertEqual(self.call("GET", "/cable")[0], 400)
