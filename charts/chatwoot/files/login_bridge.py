@@ -53,13 +53,19 @@ MOBILE_PAGE = """<!doctype html>
 a.button{display:inline-block;padding:.8rem 1.4rem;background:#1f93ff;color:#fff;border-radius:.4rem;text-decoration:none;font-weight:600}
 code{background:#eee;padding:.1rem .3rem;border-radius:.2rem}</style></head>
 <body><h1>Log in to the Chatwoot app</h1>
-<ol><li>Open this page on the phone that has the Chatwoot app.</li>
-<li>In the app, enter <code>%(host)s</code> as the installation URL first.</li>
-<li>Tap the button within five minutes. The link works once.</li></ol>
-<p><a class="button" href="%(link)s">Open in the Chatwoot app</a></p>
-<p>The app stays logged in for the session time of this Chatwoot. Then open this page again.</p>
+%(body)s
 </body></html>
 """
+# step 1 mints nothing: the login token exists only once the app names this installation,
+# so a token never goes to the app's default installation, the vendor's cloud
+MOBILE_STEP1 = """<ol><li>Open this page on the phone that has the Chatwoot app.</li>
+<li>In the app, enter <code>%(host)s</code> as the installation URL, until the app shows its
+login screen.</li></ol>
+<p><a class="button" href="/app/login/mobile?ready=1">The app shows the login screen</a></p>"""
+MOBILE_STEP2 = """<p>Tap the button within five minutes. The link works once, in the app set to
+<code>%(host)s</code>.</p>
+<p><a class="button" href="%(link)s">Open in the Chatwoot app</a></p>
+<p>The app stays logged in for the session time of this Chatwoot. Then open this page again.</p>"""
 LOOPBACK = {"127.0.0.1", "::1"}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
        "transfer-encoding", "upgrade", "content-length"}
@@ -225,7 +231,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if parts.path == "/healthz" and self.client_address[0] in LOOPBACK:
             return self._plain(200, "ok")
         if parts.path == "/app/login/mobile" and self.cfg.mobile_host:
-            return self._mobile()
+            return self._mobile(urllib.parse.parse_qs(parts.query))
         if parts.path.startswith("/app/login/") and ".." not in parts.path:
             # other login screens of the dashboard (its SAML page): the one login is ours
             self.send_response(302)
@@ -261,13 +267,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def _mobile(self):
-        """A page with the deep link that logs the Chatwoot app on this device in."""
+    def _mobile(self, query):
+        """Step 1 the instructions; step 2 (ready=1) the deep link that logs the app in."""
+        host = html.escape(self.cfg.mobile_host)
         try:
             email, name, role = identity(self.headers, self.client_address[0], self.cfg)
         except Denied as e:
             LOG.warning("app login refused: %s", e)
             return self._plain(403, "Access denied.")
+        if query.get("ready") != ["1"]:
+            return self._mobile_page(MOBILE_STEP1 % {"host": host})
         try:
             link = login_link(self.cfg, email, name, role)
         except Refused as e:
@@ -278,9 +287,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._plain(502, "Chatwoot is not reachable. Try again in a minute.")
         # check_link proved the query: exactly this email and a token
         app_link = APP_LINK + urllib.parse.urlsplit(link).query
-        body = (MOBILE_PAGE % {"host": html.escape(self.cfg.mobile_host),
-                               "link": html.escape(app_link, quote=True)}).encode()
         LOG.info("app login of %s", email)
+        return self._mobile_page(MOBILE_STEP2 % {"host": host, "link": html.escape(app_link, quote=True)})
+
+    def _mobile_page(self, inner):
+        body = (MOBILE_PAGE % {"body": inner}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

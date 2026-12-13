@@ -166,15 +166,15 @@ sequenceDiagram
 ```
 
 To log in, staff enter `sso.mobileApp.hostname` as the installation URL in the app, then
-open `https://<route.hostname>/app/login/mobile` on the same phone and tap the button. The
-login bridge checks the same groups and denied addresses as for the dashboard and puts the
-user's one-time login token (valid five minutes, usable once) into the link. The app keeps
-its session for `sso.session.chatwootHours`; leaving an allowed group does not end it
-before then, so deactivate a departing user's Chatwoot account as well. Tapping the link
-before entering the installation URL sends the token to the app's default installation,
-the vendor's cloud, while it is still valid here: the page names the order. The deep link
-is a custom URL scheme, so another app on the phone that registers `chatwootapp://` could
-receive the token instead.
+open `https://<route.hostname>/app/login/mobile` on the same phone. The login bridge checks
+the same groups and denied addresses as for the dashboard. Its first page mints nothing: it
+asks the user to confirm that the app shows its login screen for this installation. Only
+then does the next page put the user's one-time login token (valid five minutes, usable
+once) into the link, so a token is not sent to the app's default installation, the vendor's
+cloud, by tapping too early. The app keeps its session for `sso.session.chatwootHours`;
+leaving an allowed group does not end it before then, so deactivate a departing user's
+Chatwoot account as well. The deep link is a custom URL scheme, so another app on the phone
+that registers `chatwootapp://` could receive the token instead.
 
 ### Customer page
 
