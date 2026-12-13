@@ -34,6 +34,13 @@ class FakeChatwoot(http.server.BaseHTTPRequestHandler):
         pass
 
     def _echo(self):
+        if self.path == "/cable?refuse":
+            # Action Cable refusing an upgrade: 404, and the connection stays open
+            FakeChatwoot.seen.append({"method": self.command, "path": self.path, "headers": {}})
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path == "/cable":
             self.send_response(101, "Switching Protocols")
             self.send_header("Upgrade", "websocket")
@@ -193,6 +200,94 @@ class MobileGateTest(unittest.TestCase):
             with unittest.mock.patch("sys.stderr") as err:
                 self.proxy.handle_error(None, ("127.0.0.1", 1))
         self.assertFalse(err.write.called)
+
+    def raw(self, data):
+        sock = socket.create_connection(("127.0.0.1", self.proxy.server_address[1]), timeout=10)
+        sock.sendall(data)
+        out = b""
+        try:
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                out += chunk
+        except socket.timeout:
+            pass
+        sock.close()
+        return out
+
+    def test_sign_in_never_carries_a_password_in_query_or_header(self):
+        body = json.dumps({"email": "ann@example.com", "sso_auth_token": TOKEN}).encode()
+        status, _, _ = self.call("POST", "/auth/sign_in?password=guess", [("Content-Type", "application/json")], body)
+        self.assertEqual(status, 403)
+        self.assertEqual(FakeChatwoot.seen, [])
+        status, _, data = self.call("POST", "/auth/sign_in", [
+            ("Content-Type", "application/json; charset=utf-8"), ("password", "guess"), ("email", "boss@example.com"),
+            ("mfa_token", "x"), ("otp_code", "123456")], body)
+        self.assertEqual(status, 200)
+        seen = json.loads(data)
+        self.assertEqual(seen["path"], "/auth/sign_in")
+        self.assertEqual(json.loads(seen["body"]), {"email": "ann@example.com", "sso_auth_token": TOKEN})
+        for name in ("password", "email", "mfa_token", "otp_code"):
+            self.assertNotIn(name, seen["headers"])
+        self.assertEqual(seen["headers"]["content-type"], "application/json")
+
+    def test_form_sign_in_with_a_semicolon_is_refused(self):
+        self.assertEqual(self.sign_in("email=a%40b.c;password=x&sso_auth_token=" + TOKEN,
+                                      "application/x-www-form-urlencoded")[0], 403)
+        self.assertEqual(self.sign_in({"email": "ann@example.com\n", "sso_auth_token": TOKEN})[0], 403)
+        self.assertEqual(self.sign_in({"email": "ann@example.com", "sso_auth_token": TOKEN + "\n"})[0], 403)
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_ambiguous_body_length_is_refused(self):
+        for extra in (b"Content-Length: 60\r\nContent-Length: 0\r\n",
+                      b"Content-Length: 5\r\nTransfer-Encoding: chunked\r\n",
+                      b"Transfer-Encoding: gzip\r\n", b"Content-Length: -1\r\n"):
+            out = self.raw(b"POST /api/v1/notification_subscriptions HTTP/1.1\r\nHost: a\r\n"
+                           b"access-token: at\r\nclient: cl\r\nuid: u\r\n" + extra + b"\r\n"
+                           b"GET /super_admin HTTP/1.1\r\nHost: a\r\n\r\n")
+            self.assertTrue(out.startswith(b"HTTP/1.1 400"), (extra, out[:40]))
+            self.assertEqual(out.count(b"HTTP/1.1"), 1, extra)
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_bad_chunk_size_is_refused(self):
+        out = self.raw(b"POST /api/v1/x HTTP/1.1\r\nHost: a\r\naccess-token: at\r\nclient: cl\r\nuid: u\r\n"
+                       b"Transfer-Encoding: chunked\r\n\r\n-1\r\nabc\r\n0\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:40])
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_chunked_body_arrives_with_its_length(self):
+        out = self.raw(b"POST /api/v1/x HTTP/1.1\r\nHost: a\r\naccess-token: at\r\nclient: cl\r\nuid: u\r\n"
+                       b"Connection: close\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 200"), out[:40])
+        seen = FakeChatwoot.seen[-1]
+        self.assertEqual((seen["body"], seen["headers"]["content-length"]), ("abcde", "5"))
+        self.assertNotIn("transfer-encoding", seen["headers"])
+
+    def test_unusual_request_targets_are_404(self):
+        for t in ("//x/api/v1/profile", "/api/v1/%2e%2e/%2E%2E/x", "/api/v1/a%2fb", "/api/v1/./profile",
+                  "/api/v1/a/../profile", "http://h/api", "/api/v1/a%5cb", "/api/v1//profile"):
+            out = self.raw(("GET %s HTTP/1.1\r\nHost: a\r\naccess-token: at\r\nclient: cl\r\nuid: u\r\n"
+                            "Connection: close\r\n\r\n" % t).encode())
+            self.assertTrue(out.startswith(b"HTTP/1.1 404"), (t, out[:40]))
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_refused_upgrade_opens_no_pipe(self):
+        key = base64.b64encode(b"sixteen byte key")
+        out = self.raw(b"GET /cable?refuse HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                       b"Sec-WebSocket-Key: " + key + b"\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                       b"GET /super_admin HTTP/1.1\r\nHost: a\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 404"), out[:40])
+        self.assertIn(b"Connection: close", out)
+        self.assertEqual([r["path"] for r in FakeChatwoot.seen], ["/cable?refuse"])
+
+    def test_upgrade_needs_the_websocket_handshake(self):
+        for extra in (b"Upgrade: websocket\r\nConnection: keep-alive\r\nSec-WebSocket-Key: a\r\nSec-WebSocket-Version: 13\r\n",
+                      b"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n",
+                      b"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a\r\nSec-WebSocket-Version: 8\r\n"):
+            out = self.raw(b"GET /cable HTTP/1.1\r\nHost: a\r\n" + extra + b"\r\n")
+            self.assertTrue(out.startswith(b"HTTP/1.1 400"), (extra, out[:40]))
+        self.assertEqual(FakeChatwoot.seen, [])
 
     def test_cable_without_upgrade_is_refused(self):
         self.assertEqual(self.call("GET", "/cable")[0], 400)

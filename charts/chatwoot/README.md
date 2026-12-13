@@ -140,8 +140,12 @@ on host `sso.mobileApp.hostname` leads to a proxy in the gate pod (`mobile_gate.
 | `GET /cable` as a WebSocket | passed on: live updates |
 | anything else, the dashboard included | 404 |
 
-The proxy never passes `Authorization`, `api_access_token`, cookies or user headers: an
-API token works on `route.hostname` only, behind single sign-on.
+Only listed headers reach Chatwoot, never `Authorization`, `api_access_token`, cookies or
+user headers: an API token works on `route.hostname` only, behind single sign-on. The
+sign-in goes out as a body the proxy builds itself, so a password in the query or a header
+never arrives. A request target with encoded dots or slashes, double slashes or dot
+segments, and a body with an ambiguous length get 404 or 400. Bytes pass the WebSocket only
+after Chatwoot switched protocols.
 
 ```mermaid
 sequenceDiagram
@@ -168,7 +172,9 @@ user's one-time login token (valid five minutes, usable once) into the link. The
 its session for `sso.session.chatwootHours`; leaving an allowed group does not end it
 before then, so deactivate a departing user's Chatwoot account as well. Tapping the link
 before entering the installation URL sends the token to the app's default installation,
-the vendor's cloud, while it is still valid here: the page names the order.
+the vendor's cloud, while it is still valid here: the page names the order. The deep link
+is a custom URL scheme, so another app on the phone that registers `chatwootapp://` could
+receive the token instead.
 
 ### Customer page
 

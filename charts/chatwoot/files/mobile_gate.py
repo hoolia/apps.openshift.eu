@@ -7,20 +7,24 @@ Chatwoot, which checks the session itself:
 
 - GET /api: the version check that names the installation valid;
 - POST /auth/sign_in with exactly an email and a one-time sso_auth_token, the token the
-  login bridge hands to the app after a single sign-on login. A password, an MFA code or
-  any other field is refused: password login stays closed;
-- /api/v1/ and /api/v2/, GET /auth/validate_token and DELETE /auth/sign_out with all
-  three session headers; without them 401;
+  login bridge hands to the app after a single sign-on login. The proxy sends Chatwoot a
+  body it builds itself, on the bare path, without the client's headers: a password, an
+  MFA code or any other field never arrives, in the body, the query or a header. Password
+  login stays closed;
+- /api/v1/ and /api/v2/ with all three session headers, GET /auth/validate_token and
+  DELETE /auth/sign_out likewise; without them 401;
 - GET /cable as a WebSocket, the live updates, which Chatwoot authenticates per
-  subscription.
+  subscription. Bytes pass both ways only after Chatwoot switched protocols.
 
-Everything else, the dashboard included, is 404. Authorization, api_access_token,
-cookies and user headers a client sent never reach Chatwoot: an API token works on the
-gate's host only, behind single sign-on.
+Everything else, the dashboard included, is 404. Only listed headers reach Chatwoot:
+never Authorization, api_access_token, cookies or user headers. A request target that is
+not one plain path (encoded dots or slashes, double slashes, dot segments, absolute form)
+and a body with an ambiguous length are refused.
 
 Standard library only. Configuration from the environment:
   UPSTREAM_HOST, UPSTREAM_PORT  Chatwoot web, default chatwoot-web:3000
   LISTEN_HOST, LISTEN_PORT      default 0.0.0.0:8085
+  MAX_CONNECTIONS               open client connections at most, default 200
 """
 from __future__ import annotations
 
@@ -32,6 +36,7 @@ import re
 import select
 import socket
 import sys
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -39,20 +44,50 @@ UPSTREAM_HOST = os.environ.get("UPSTREAM_HOST", "chatwoot-web")
 UPSTREAM_PORT = int(os.environ.get("UPSTREAM_PORT", "3000"))
 LISTEN_HOST = os.environ.get("LISTEN_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8085"))
+MAX_CONNECTIONS = int(os.environ.get("MAX_CONNECTIONS", "200"))
 TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "120"))
+CLIENT_TIMEOUT = 60
+# an idle live-update connection is closed after this; the app reconnects
+TUNNEL_IDLE = 600
 CHUNK = 64 * 1024
 # a sign-in body is an email and a token; anything larger is not one
 MAX_SIGN_IN = 4096
-HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te",
-       "trailer", "transfer-encoding", "upgrade"}
-# never forwarded: another credential than the Chatwoot session, and identity headers
-DROP = {"authorization", "api_access_token", "api-access-token", "cookie",
-        "x-forwarded-email", "x-forwarded-user", "x-forwarded-groups",
-        "x-forwarded-preferred-username", "x-forwarded-access-token", "x-auth-request-email",
-        "x-auth-request-user", "x-auth-request-groups", "x-auth-request-preferred-username"}
+# a chunked body is collected before it is sent: Chatwoot's attachment limit and some room
+MAX_CHUNKED = 48 * 1024 * 1024
+# the only client headers Chatwoot gets
+PASS = {"host", "user-agent", "accept", "accept-language", "content-type",
+        "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-forwarded-port",
+        "forwarded", "x-request-id"}
 SESSION = ("access-token", "client", "uid")
-SESSION_PATH = re.compile(r"^/api/v[12]/[^?#]*$")
-TOKEN = re.compile(r"^[0-9a-f]{64}$")
+WEBSOCKET = {"origin", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol",
+             "sec-websocket-extensions"}
+# response headers that belong to this hop, and the cookies the app does not keep
+RESPONSE_DROP = {"connection", "keep-alive", "proxy-authenticate", "trailer", "transfer-encoding",
+                 "upgrade", "content-length", "set-cookie"}
+SESSION_PATH = re.compile(r"/api/v[12]/[A-Za-z0-9._~!$&'()*+,;=:@/%-]*")
+TOKEN = re.compile(r"[0-9a-f]{64}")
+EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                   r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+ENCODED = re.compile(r"%(2e|2f|5c|00)", re.IGNORECASE)
+HEX = re.compile(rb"[0-9a-fA-F]{1,8}")
+
+
+class Refused(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def target(raw: str) -> tuple[str, str]:
+    """(path, query) of a plain origin-form request target; Refused otherwise."""
+    if not raw.startswith("/") or raw.startswith("//") or "#" in raw or "\\" in raw:
+        raise Refused(404, "not found")
+    path, _, query = raw.partition("?")
+    if "//" in path or ENCODED.search(path):
+        raise Refused(404, "not found")
+    if any(seg in (".", "..") for seg in path.split("/")):
+        raise Refused(404, "not found")
+    return path, query
 
 
 def session(headers) -> bool:
@@ -68,11 +103,14 @@ def sign_in_fields(content_type: str, body: bytes) -> dict | None:
     """The fields of a sign-in body, or None when it is not a JSON or form object."""
     kind = content_type.split(";", 1)[0].strip().lower()
     try:
+        text = body.decode("utf-8")
         if kind == "application/json":
-            data = json.loads(body.decode("utf-8"))
+            data = json.loads(text)
             return data if isinstance(data, dict) else None
         if kind == "application/x-www-form-urlencoded":
-            pairs = urllib.parse.parse_qsl(body.decode("utf-8"), keep_blank_values=True, strict_parsing=True)
+            if ";" in text:
+                return None
+            pairs = urllib.parse.parse_qsl(text, keep_blank_values=True, strict_parsing=True)
             keys = [k for k, _ in pairs]
             return dict(pairs) if len(keys) == len(set(keys)) else None
     except (UnicodeDecodeError, ValueError):
@@ -80,114 +118,153 @@ def sign_in_fields(content_type: str, body: bytes) -> dict | None:
     return None
 
 
-def token_sign_in(fields: dict | None) -> bool:
-    """Exactly an email and a one-time login token: no password, no MFA, nothing else."""
+def token_sign_in(fields: dict | None) -> dict | None:
+    """Exactly an email and a one-time login token: the body to send, else None."""
     if not fields or set(fields) != {"email", "sso_auth_token"}:
-        return False
+        return None
     email, token = fields["email"], fields["sso_auth_token"]
-    return (isinstance(email, str) and 3 <= len(email) <= 254 and "@" in email
-            and isinstance(token, str) and bool(TOKEN.match(token)))
+    if not (isinstance(email, str) and len(email) <= 254 and EMAIL.fullmatch(email)):
+        return None
+    if not (isinstance(token, str) and TOKEN.fullmatch(token)):
+        return None
+    return {"email": email, "sso_auth_token": token}
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "chatwoot-mobile-gate"
     sys_version = ""
+    timeout = CLIENT_TIMEOUT
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: ANN002 - stdlib signature
         # the query may hold tokens: the path only
         if len(args) >= 2:
             logging.info("%s %s %s", self.command, urllib.parse.urlsplit(self.path).path, args[1])
 
-    def _answer(self, status: int, message: str) -> None:
+    def _answer(self, status: int, message: str, close: bool = False) -> None:
         body = json.dumps({"error": message}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if close:
+            self.send_header("Connection", "close")
+            self.close_connection = True
         self.end_headers()
         self.wfile.write(body)
 
     def _route(self) -> None:
-        path = urllib.parse.urlsplit(self.path).path
-        if "\\" in self.path or "/../" in path or path.endswith("/.."):
-            return self._answer(404, "not found")
-        method = self.command
-        if path == "/healthz" and method == "GET":
-            return self._answer(200, "ok")
-        if path == "/api" and method in ("GET", "HEAD"):
-            return self._forward()
-        if path == "/auth/sign_in" and method == "POST":
-            return self._sign_in()
-        if path == "/cable" and method == "GET":
-            if self.headers.get("Upgrade", "").lower() != "websocket":
-                return self._answer(400, "websocket only")
-            return self._tunnel()
-        if ((path == "/auth/validate_token" and method == "GET")
-                or (path == "/auth/sign_out" and method == "DELETE")
-                or SESSION_PATH.match(path)):
-            if not session(self.headers):
-                return self._answer(401, "sign in first")
-            return self._forward()
-        return self._answer(404, "not found")
+        try:
+            path, query = target(self.path)
+            self._length_rules()
+            method = self.command
+            if path == "/healthz" and method == "GET" and not query:
+                return self._answer(200, "ok")
+            if path == "/api" and method in ("GET", "HEAD"):
+                return self._forward(path, query)
+            if path == "/auth/sign_in" and method == "POST":
+                return self._sign_in(query)
+            if path == "/cable" and method == "GET":
+                return self._tunnel(path, query)
+            if (path, method) in (("/auth/validate_token", "GET"), ("/auth/sign_out", "DELETE")):
+                if query:
+                    raise Refused(404, "not found")
+                return self._session(path, query)
+            if SESSION_PATH.fullmatch(path):
+                return self._session(path, query)
+            raise Refused(404, "not found")
+        except Refused as e:
+            # a refused body may still be on the wire: never read the next request from it
+            return self._answer(e.status, str(e), close=True)
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _route
 
-    def _headers(self) -> dict[str, str]:
-        return {k: v for k, v in self.headers.items() if k.lower() not in HOP | DROP}
+    def _length_rules(self) -> None:
+        lengths = self.headers.get_all("Content-Length") or []
+        codings = self.headers.get_all("Transfer-Encoding") or []
+        if len(lengths) > 1 or (lengths and codings) or len(codings) > 1:
+            raise Refused(400, "ambiguous body length")
+        if codings and codings[0].strip().lower() != "chunked":
+            raise Refused(400, "unsupported transfer coding")
+        if lengths and not lengths[0].strip().isdigit():
+            raise Refused(400, "bad length")
 
-    def _sign_in(self) -> None:
+    def _headers(self, extra: tuple[str, ...] = ()) -> list[tuple[str, str]]:
+        allowed = PASS | set(extra)
+        return [(k, v) for k, v in self.headers.items() if k.lower() in allowed]
+
+    def _body(self) -> bytes:
+        """The whole request body, by its one length or its chunks."""
+        length = self.headers.get("Content-Length")
+        if length is not None:
+            return self.rfile.read(int(length)) if int(length) else b""
         if self.headers.get("Transfer-Encoding"):
-            return self._answer(411, "length required")
-        try:
-            length = int(self.headers.get("Content-Length") or "0")
-        except ValueError:
-            return self._answer(400, "bad length")
-        if length <= 0 or length > MAX_SIGN_IN:
-            return self._answer(403, "sign in with single sign-on")
-        body = self.rfile.read(length)
-        if not token_sign_in(sign_in_fields(self.headers.get("Content-Type", ""), body)):
-            logging.info("sign-in refused: not a single sign-on token")
-            return self._answer(403, "sign in with single sign-on")
-        return self._forward(body)
+            return self._read_chunked()
+        return b""
 
-    def _forward(self, body: bytes | None = None) -> None:
-        headers = self._headers()
+    def _read_chunked(self) -> bytes:
+        data = bytearray()
+        while True:
+            line = self.rfile.readline(1024).split(b";", 1)[0].strip()
+            if not HEX.fullmatch(line):
+                raise Refused(400, "bad chunk")
+            size = int(line, 16)
+            if size == 0:
+                # trailers, up to the empty line
+                while self.rfile.readline(1024) not in (b"\r\n", b"\n", b""):
+                    pass
+                return bytes(data)
+            if len(data) + size > MAX_CHUNKED:
+                raise Refused(413, "body too large")
+            data += self.rfile.read(size)
+            if self.rfile.readline(3) not in (b"\r\n", b"\n"):
+                raise Refused(400, "bad chunk")
+
+    def _sign_in(self, query: str) -> None:
+        if query:
+            raise Refused(403, "sign in with single sign-on")
+        if self.headers.get("Transfer-Encoding"):
+            raise Refused(411, "length required")
+        length = int(self.headers.get("Content-Length") or "0")
+        if length <= 0 or length > MAX_SIGN_IN:
+            raise Refused(403, "sign in with single sign-on")
+        body = token_sign_in(sign_in_fields(self.headers.get("Content-Type", ""), self.rfile.read(length)))
+        if body is None:
+            logging.info("sign-in refused: not a single sign-on token")
+            raise Refused(403, "sign in with single sign-on")
+        headers = [(k, v) for k, v in self._headers() if k.lower() != "content-type"]
+        headers.append(("Content-Type", "application/json"))
+        return self._send("/auth/sign_in", "", headers, json.dumps(body).encode())
+
+    def _session(self, path: str, query: str) -> None:
+        if not session(self.headers):
+            raise Refused(401, "sign in first")
+        return self._send(path, query, self._headers(SESSION), self._body())
+
+    def _forward(self, path: str, query: str) -> None:
+        return self._send(path, query, self._headers(), self._body())
+
+    def _send(self, path: str, query: str, headers: list[tuple[str, str]], body: bytes) -> None:
         conn = http.client.HTTPConnection(UPSTREAM_HOST, UPSTREAM_PORT, timeout=TIMEOUT)
+        started = False
         try:
-            conn.putrequest(self.command, self.path, skip_host=True, skip_accept_encoding=True)
-            for name, value in headers.items():
-                if body is not None and name.lower() == "content-length":
-                    continue
+            conn.putrequest(self.command, path + ("?" + query if query else ""),
+                            skip_host=True, skip_accept_encoding=True)
+            for name, value in headers:
                 conn.putheader(name, value)
-            chunked = False
-            if body is not None:
+            if body or self.command in ("POST", "PUT", "PATCH"):
                 conn.putheader("Content-Length", str(len(body)))
-            else:
-                length = self.headers.get("Content-Length")
-                chunked = length is None and self.headers.get("Transfer-Encoding", "").lower() == "chunked"
-                if chunked:
-                    conn.putheader("Transfer-Encoding", "chunked")
-            conn.endheaders()
-            if body is not None:
-                conn.send(body)
-            elif chunked:
-                self._relay_chunked(conn)
-            elif self.headers.get("Content-Length"):
-                remaining = int(self.headers["Content-Length"])
-                while remaining > 0:
-                    data = self.rfile.read(min(CHUNK, remaining))
-                    if not data:
-                        break
-                    conn.send(data)
-                    remaining -= len(data)
+            conn.endheaders(body or None)
             resp = conn.getresponse()
+            started = True
             self.send_response(resp.status, resp.reason)
             for name, value in resp.getheaders():
-                # the app keeps no cookie of this host
-                if name.lower() not in HOP and name.lower() != "set-cookie":
+                if name.lower() not in RESPONSE_DROP:
                     self.send_header(name, value)
-            if resp.getheader("Content-Length") is None:
+            length = resp.getheader("Content-Length")
+            if length is not None and length.isdigit():
+                self.send_header("Content-Length", length)
+            else:
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.end_headers()
@@ -199,60 +276,77 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(data)
         except (OSError, ValueError, http.client.HTTPException) as err:
             logging.error("upstream failed: %s", type(err).__name__)
-            try:
-                self._answer(502, "upstream failure")
-            except OSError:
-                pass
+            self.close_connection = True
+            if not started:
+                try:
+                    self._answer(502, "upstream failure", close=True)
+                except OSError:
+                    pass
         finally:
             conn.close()
 
-    def _relay_chunked(self, conn: http.client.HTTPConnection) -> None:
-        while True:
-            size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
-            if size == 0:
-                self.rfile.readline()
-                conn.send(b"0\r\n\r\n")
-                return
-            data = self.rfile.read(size)
-            self.rfile.readline()
-            conn.send(b"%x\r\n%s\r\n" % (len(data), data))
-
-    def _tunnel(self) -> None:
-        """A WebSocket to Chatwoot's Action Cable: the handshake, then bytes both ways."""
-        headers = {k: v for k, v in self.headers.items()
-                   if k.lower() not in DROP and k.lower() not in ("content-length", "transfer-encoding")}
+    def _tunnel(self, path: str, query: str) -> None:
+        """A WebSocket to Chatwoot's Action Cable: bytes pass only after Chatwoot switched."""
+        connection = {t.strip().lower() for t in (self.headers.get("Connection") or "").split(",")}
+        if (self.headers.get("Upgrade", "").strip().lower() != "websocket" or "upgrade" not in connection
+                or not self.headers.get("Sec-WebSocket-Key")
+                or self.headers.get("Sec-WebSocket-Version", "").strip() != "13"):
+            raise Refused(400, "websocket only")
+        if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
+            raise Refused(400, "websocket only")
         try:
             upstream = socket.create_connection((UPSTREAM_HOST, UPSTREAM_PORT), timeout=TIMEOUT)
         except OSError as err:
             logging.error("upstream failed: %s", type(err).__name__)
-            return self._answer(502, "upstream failure")
+            return self._answer(502, "upstream failure", close=True)
+        self.close_connection = True
         try:
-            head = "GET %s HTTP/1.1\r\n" % self.path
-            head += "".join("%s: %s\r\n" % (k, v) for k, v in headers.items()) + "\r\n"
-            upstream.sendall(head.encode("latin-1"))
-            self.close_connection = True
+            lines = ["GET %s HTTP/1.1" % (path + ("?" + query if query else ""))]
+            lines += ["%s: %s" % (k, v) for k, v in self._headers(tuple(WEBSOCKET))]
+            lines += ["Connection: Upgrade", "Upgrade: websocket", "", ""]
+            upstream.sendall("\r\n".join(lines).encode("latin-1"))
+            head = b""
+            while b"\r\n\r\n" not in head:
+                data = upstream.recv(4096)
+                if not data or len(head) > 16384:
+                    return None
+                head += data
+            head, rest = head.split(b"\r\n\r\n", 1)
+            status = head.split(b"\r\n", 1)[0]
+            fields = {k.strip().lower(): v.strip().lower() for k, _, v in
+                      (line.decode("latin-1").partition(":") for line in head.split(b"\r\n")[1:])}
+            if not status.startswith(b"HTTP/1.1 101") or fields.get("upgrade") != "websocket":
+                # refused: answer once and close both ends, no pipe to Chatwoot
+                self.wfile.write(status + b"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                return None
+            self.wfile.write(head + b"\r\n\r\n" + rest)
+            self.wfile.flush()
             client = self.connection
-            # bytes the client sent after its headers may sit in rfile's buffer already;
-            # non-blocking, a peek returns them without waiting for more
             client.setblocking(False)
             try:
-                pending = self.rfile.peek(CHUNK)
-                if pending:
-                    upstream.sendall(self.rfile.read1(len(pending)))
+                # bytes the client sent after its headers sit in rfile's buffer
+                early = self.rfile.peek(CHUNK)
+                if early:
+                    upstream.sendall(self.rfile.read1(len(early)))
+            except (BlockingIOError, TypeError):
+                pass
             finally:
                 client.setblocking(True)
             client.settimeout(None)
             upstream.settimeout(None)
             sockets = [client, upstream]
             while True:
-                readable, _, broken = select.select(sockets, [], sockets, 300)
+                readable, _, broken = select.select(sockets, [], sockets, TUNNEL_IDLE)
                 if broken or not readable:
                     return None
                 for src in readable:
                     data = src.recv(CHUNK)
                     if not data:
                         return None
-                    (upstream if src is client else client).sendall(data)
+                    dst = upstream if src is client else client
+                    dst.settimeout(CLIENT_TIMEOUT)
+                    dst.sendall(data)
+                    dst.settimeout(None)
         except OSError:
             return None
         finally:
@@ -261,6 +355,23 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def __init__(self, *args, **kwargs) -> None:  # noqa: ANN002, ANN003
+        super().__init__(*args, **kwargs)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
+    def process_request(self, request, client_address) -> None:  # noqa: ANN001
+        if not self._slots.acquire(blocking=False):
+            logging.warning("connection refused: %d open", MAX_CONNECTIONS)
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address) -> None:  # noqa: ANN001
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
     def handle_error(self, request, client_address) -> None:  # noqa: ANN001 - stdlib signature
         # the router closes idle keep-alive connections: no traceback for a closed client
