@@ -99,6 +99,47 @@ class ServeTest(unittest.TestCase):
         self.assertTrue(until(lambda: old.poll() is not None, timeout=15))
         self.assertEqual(old.returncode, 1)
 
+    def test_a_pod_whose_takeover_failed_is_not_handed_the_workspace_again(self):
+        old_port, new_port = free_port(), free_port()
+        old = self.pod("old", old_port)
+        self.assertTrue(until(lambda: listening(old_port)))
+        new = self.pod("new", new_port)
+        self.assertTrue(until(lambda: listening(new_port)))
+        # the new revision dies; the old pod takes the workspace back after its restart
+        os.killpg(new.pid, signal.SIGKILL)
+        new.wait()
+        self.assertTrue(until(lambda: old.poll() is not None, timeout=15))
+        old = self.pod("old", old_port)
+        self.assertTrue(until(lambda: listening(old_port)))
+        # the same pod asks again (its container restarted): the old pod keeps serving
+        again = self.pod("new", new_port)
+        self.assertTrue(until(lambda: (self.dir / "unanswered-new").exists(), timeout=6))
+        self.assertTrue(listening(old_port))
+        self.assertFalse(listening(new_port))
+        self.assertIsNone(old.poll())
+        self.assertIsNone(again.poll())
+
+    def test_a_stop_while_waiting_ends_the_request(self):
+        old_port, new_port = free_port(), free_port()
+        old = self.pod("old", old_port)
+        self.assertTrue(until(lambda: listening(old_port)))
+        lock = self.dir / "lock"
+        # hold the lock outside serve.sh, so that the new pod keeps waiting
+        os.killpg(old.pid, signal.SIGTERM)
+        old.wait()
+        holder = subprocess.Popen(["flock", "-x", str(lock), "sleep", "60"], start_new_session=True,
+                                  stderr=subprocess.PIPE)
+        self.procs.append(holder)
+        time.sleep(0.3)
+        new = self.pod("new", new_port)
+        self.assertTrue(until(lambda: (self.dir / "handover").exists()))
+        new.send_signal(signal.SIGTERM)
+        self.assertEqual(new.wait(timeout=5), 0)
+        # no more requests once the pod is stopped
+        before = (self.dir / "handover").stat().st_mtime
+        time.sleep(2.5)
+        self.assertEqual((self.dir / "handover").stat().st_mtime, before)
+
     def test_a_holder_that_never_hands_over_does_not_block_the_rollout(self):
         # a pod of chart 0.13 holds the lock with plain flock and ignores the request
         lock = self.dir / "lock"
