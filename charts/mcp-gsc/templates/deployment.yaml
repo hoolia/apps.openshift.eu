@@ -32,11 +32,31 @@ spec:
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         # upstream publishes no image: uv installs the pinned release into /tmp
+        {{- if eq $g.auth "oauth" }}
+        # The server refreshes the user's token into $GSC_CONFIG_DIR/token.json, so it gets a
+        # writable copy. The directory is then made read-only: the tool reauthenticate cannot
+        # delete the token, and without a client secrets file no browser login starts.
+        command:
+        - sh
+        - -c
+        - |
+          set -e
+          mkdir -p "$GSC_CONFIG_DIR"
+          chmod 700 "$GSC_CONFIG_DIR"
+          rm -f "$GSC_CONFIG_DIR/token.json"
+          if [ -s /etc/gsc/credentials.json ]; then
+            cp /etc/gsc/credentials.json "$GSC_CONFIG_DIR/token.json"
+            chmod 600 "$GSC_CONFIG_DIR/token.json"
+          fi
+          chmod 500 "$GSC_CONFIG_DIR"
+          exec uvx --from "$GSC_PACKAGE" mcp-gsc
+        {{- else }}
         command:
         - uvx
         - --from
         - "{{ $g.package }}=={{ $g.version }}"
         - mcp-gsc
+        {{- end }}
         env:
         - name: HOME
           value: /tmp
@@ -53,6 +73,15 @@ spec:
           value: 0.0.0.0
         - name: MCP_PORT
           value: {{ .Values.port | quote }}
+        {{- if eq $g.auth "oauth" }}
+        - name: GSC_CONFIG_DIR
+          value: /tmp/gsc
+        - name: GSC_PACKAGE
+          value: "{{ $g.package }}=={{ $g.version }}"
+        # the user's token, from the copy in GSC_CONFIG_DIR
+        - name: GSC_SKIP_OAUTH
+          value: "false"
+        {{- else }}
         - name: GSC_CREDENTIALS_PATH
           value: /etc/gsc/credentials.json
         - name: GSC_CONFIG_DIR
@@ -60,6 +89,7 @@ spec:
         # a service account only, never a browser login in the pod
         - name: GSC_SKIP_OAUTH
           value: "true"
+        {{- end }}
         - name: GSC_ALLOW_DESTRUCTIVE
           value: {{ $g.allowDestructive | quote }}
         - name: GSC_DATA_STATE

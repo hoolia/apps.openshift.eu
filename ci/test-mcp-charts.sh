@@ -66,6 +66,17 @@ check gsc-external "obj('AgentgatewayBackend', 'gsc')['metadata']['labels']['x']
 OUT=$(render mcp-gsc --set secrets.existingSecret=k --set secrets.existingSecretKey=key.json --set remoteMCPServer.enabled=true --set remoteMCPServer.url=https://gw.example.org/mcp/test/gsc)
 check gsc-remote "obj('RemoteMCPServer', 'gsc')['spec']['url'] == 'https://gw.example.org/mcp/test/gsc' and not objs('ExternalSecret')"
 check gsc-remote "obj('Deployment', 'gsc')['spec']['template']['spec']['volumes'][1]['secret']['items'][0]['key'] == 'key.json'"
+# mcp-gsc as a Google user: one authorized_user JSON, a writable copy, no service account path
+check gsc-default "env('gsc', 'server', 'GSC_SKIP_OAUTH') == ['true'] and env('gsc', 'server', 'GSC_CREDENTIALS_PATH') == ['/etc/gsc/credentials.json']"
+OUT=$(render mcp-gsc --set gsc.auth=oauth)
+check gsc-oauth-empty "obj('Deployment', 'gsc') and not objs('Secret') and not objs('AgentgatewayBackend')"
+OUT=$(render mcp-gsc --set gsc.auth=oauth --set secrets.oauth.clientId=cid --set secrets.oauth.clientSecret=cs --set secrets.oauth.refreshToken=rt)
+check gsc-oauth "__import__('json').loads(__import__('base64').b64decode(obj('Secret', 'gsc-credentials')['data']['credentials.json'])) == {'type': 'authorized_user', 'client_id': 'cid', 'client_secret': 'cs', 'refresh_token': 'rt', 'token_uri': 'https://oauth2.googleapis.com/token', 'expiry': '1970-01-01T00:00:00Z'}"
+check gsc-oauth "env('gsc', 'server', 'GSC_SKIP_OAUTH') == ['false'] and not env('gsc', 'server', 'GSC_CREDENTIALS_PATH') and env('gsc', 'server', 'GSC_PACKAGE') == ['mcp-search-console==0.4.2']"
+check gsc-oauth "ctr('gsc', 'server')['command'][:2] == ['sh', '-c'] and 'chmod 500' in ctr('gsc', 'server')['command'][2] and obj('AgentgatewayBackend', 'gsc')"
+OUT=$(render mcp-gsc --set gsc.auth=oauth --set secrets.type=externalSecret --set secrets.externalSecret.storeName=s --set secrets.externalSecret.item=bot)
+check gsc-oauth-external "[(d['secretKey'], d['remoteRef']['key'], d['remoteRef']['property']) for d in obj('ExternalSecret', 'gsc-credentials')['spec']['data']] == [('clientId', 'bot', 'login.username'), ('clientSecret', 'bot', 'login.password'), ('refreshToken', 'bot', 'notes')]"
+check gsc-oauth-external "obj('ExternalSecret')['spec']['target']['template']['mergePolicy'] == 'Replace' and '.refreshToken | trim | toJson' in obj('ExternalSecret')['spec']['target']['template']['data']['credentials.json']"
 
 # mcp-higgsfield: kagent MCPServer plus its backend; the key only when one is set
 OUT=$(render mcp-higgsfield)

@@ -27,6 +27,9 @@ gsc:
   dataState: all
   # further server settings as environment variables, name to value
   extraEnv: {}
+  # serviceAccount: a Google service account JSON key. oauth: a Google user's OAuth client
+  # and refresh token, for a property that cannot add the service account as a user
+  auth: serviceAccount
 
 secrets:
   # kubernetes: the key Secret from serviceAccountJson (empty: no Secret). externalSecret:
@@ -34,7 +37,14 @@ secrets:
   type: kubernetes
   # JSON key of a Google service account that is a user of your Search Console properties
   serviceAccountJson: ""
-  # existing Secret with the JSON key under existingSecretKey; overrides type
+  # with gsc.auth oauth: the OAuth client and the refresh token of a Google user of your
+  # properties (scope webmasters.readonly, or webmasters with gsc.allowDestructive)
+  oauth:
+    clientId: ""
+    clientSecret: ""
+    refreshToken: ""
+  # existing Secret with the JSON key under existingSecretKey; overrides type. With gsc.auth
+  # oauth the key holds the user's credentials as an authorized_user JSON
   existingSecret: ""
   existingSecretKey: credentials.json
   externalSecret:
@@ -48,6 +58,12 @@ secrets:
     item: ""
     # field of the item with the JSON key
     property: notes
+    # with gsc.auth oauth: fields of the item with the OAuth client ID, its secret and the
+    # user's refresh token
+    oauth:
+      clientIdProperty: login.username
+      clientSecretProperty: login.password
+      refreshTokenProperty: notes
 
 # container port of the server; not 80, 443, 8080 or 8443 (open to every project)
 port: 8000
