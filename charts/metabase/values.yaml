@@ -44,11 +44,6 @@ oauthProxy:
   allowedGroups: []
   # ClusterRole that grants verb login on services/proxy, bound to allowedGroups
   loginClusterRole: ""
-  # NetworkPolicy peers (each a podSelector and/or namespaceSelector) that call the
-  # Metabase API with an API key on port 3000 of the Service, past the login proxy, such
-  # as a test job in the cluster. Metabase then listens on the pod address; only these
-  # peers and the login proxy reach it. Empty: Metabase listens on loopback only
-  apiFrom: []
   # CPU and memory of the login proxy
   resources:
     requests:
@@ -57,6 +52,40 @@ oauthProxy:
     limits:
       memory: 256Mi
 
+workloadAccess:
+  # workloads call the Metabase API on Service metabase-api (port 8443, service CA
+  # certificate) with their own ServiceAccount token; each ServiceAccount is its own
+  # Metabase user <serviceAccount>-<namespace>@<emailDomain>. Needs oauthProxy.enabled
+  enabled: false
+  # domain of the workload users' addresses, such as <cluster>.openshift.eu
+  emailDomain: ""
+  # ServiceAccounts that may call, each {namespace, serviceAccount, groups}; groups are
+  # Metabase groups, created and given their permissions by a Metabase admin
+  callers: []
+  # audiences a caller's token must carry; empty: the API server's own audience
+  audiences: []
+  # Secret with a Metabase API key of the Administrators group, created by an admin after
+  # the first start; the bridge creates the workload users and their sessions with it
+  adminKeySecret:
+    name: metabase-workload-admin
+    key: api-key
+  rbacProxy:
+    image: quay.io/brancz/kube-rbac-proxy:v0.23.0
+    resources:
+      requests:
+        cpu: 5m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+  bridge:
+    image: registry.access.redhat.com/ubi9/python-312-minimal:9.8-1793637445
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
 database:
   # PostgreSQL image of the CloudNativePG operator
   imageName: ghcr.io/cloudnative-pg/postgresql:17.11-standard-trixie

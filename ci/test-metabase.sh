@@ -48,13 +48,46 @@ check proxy "obj('Service')['spec']['ports'][0]['port'] == 4180 and pod()['servi
 check proxy "'\"verb\":\"get\"' in ' '.join(ctr('oauth-proxy')['args']) and not objs('RoleBinding')"
 check proxy "obj('NetworkPolicy', 'metabase')['spec']['ingress'][0]['ports'] == [{'protocol': 'TCP', 'port': 4180}]"
 
-OUT=$(render --set oauthProxy.enabled=true --set 'oauthProxy.apiFrom[0].podSelector.matchLabels.app=e2e')
-check apiFrom "env('metabase')['MB_JETTY_HOST'] == '0.0.0.0' and ctr('metabase')['ports'] == [{'name': 'api', 'containerPort': 3000, 'protocol': 'TCP'}]"
-check apiFrom "[(p['name'], p['port']) for p in obj('Service')['spec']['ports']] == [('http', 4180), ('api', 3000)]"
-check apiFrom "obj('NetworkPolicy', 'metabase')['spec']['ingress'][1] == {'from': [{'podSelector': {'matchLabels': {'app': 'e2e'}}}], 'ports': [{'protocol': 'TCP', 'port': 3000}]}"
-check apiFrom "len(obj('NetworkPolicy', 'metabase')['spec']['ingress']) == 2 and obj('Route')['spec']['port'] == {'targetPort': 'http'}"
+render --set oauthProxy.enabled=true --set 'oauthProxy.apiFrom[0].podSelector.matchLabels.app=e2e' | grep -q 'oauthProxy.apiFrom was removed' \
+  || { echo "FAIL apiFrom: the removed value renders"; fail=1; }
 OUT=$(render --set oauthProxy.enabled=true)
 check proxy-no-api "len(obj('NetworkPolicy', 'metabase')['spec']['ingress']) == 1 and len(obj('Service')['spec']['ports']) == 1 and 'ports' not in ctr('metabase')"
+check proxy-no-api "not obj('Service', 'metabase-api') and not obj('ConfigMap', 'metabase-workload') and not objs('Role')"
+
+WL=(--set oauthProxy.enabled=true --set workloadAccess.enabled=true --set workloadAccess.emailDomain=c1.openshift.eu
+    --set-json 'workloadAccess.callers=[{"namespace":"mkt","serviceAccount":"marketing-jobs","groups":["Marketing"]},{"namespace":"ops","serviceAccount":"report"}]')
+OUT=$(render "${WL[@]}")
+check workload "[c['name'] for c in pod()['containers']] == ['metabase', 'oauth-proxy', 'kube-rbac-proxy', 'workload-bridge']"
+check workload "env('metabase')['MB_JETTY_HOST'] == '127.0.0.1'"
+check workload "'--upstream=http://127.0.0.1:8082/' in ctr('kube-rbac-proxy')['args'] and '--auth-header-fields-enabled=true' in ctr('kube-rbac-proxy')['args']"
+check workload "not [a for a in ctr('kube-rbac-proxy')['args'] if a.startswith('--auth-token-audiences')]"
+check workload "env('workload-bridge')['EMAIL_DOMAIN'] == 'c1.openshift.eu' and env('workload-bridge')['ADMIN_KEY_FILE'] == '/etc/metabase-admin/api-key'"
+check workload "[v for v in pod()['volumes'] if v['name'] == 'admin-key'][0]['secret'] == {'secretName': 'metabase-workload-admin', 'optional': True}"
+check workload "json.loads(obj('ConfigMap', 'metabase-workload')['data']['callers.json'])[0] == {'namespace': 'mkt', 'serviceAccount': 'marketing-jobs', 'groups': ['Marketing']}"
+check workload "'def identity' in obj('ConfigMap', 'metabase-workload')['data']['workload_bridge.py']"
+check workload "'name: metabase-api' in obj('ConfigMap', 'metabase-workload')['data']['rbac.yaml'] and 'subresource: proxy' in obj('ConfigMap', 'metabase-workload')['data']['rbac.yaml']"
+check workload "obj('Role', 'metabase-api-caller')['rules'][0]['resourceNames'] == ['metabase-api']"
+check workload "[(s['namespace'], s['name']) for s in obj('RoleBinding', 'metabase-api-caller')['subjects']] == [('mkt', 'marketing-jobs'), ('ops', 'report')]"
+check workload "obj('Service', 'metabase-api')['spec']['ports'] == [{'name': 'api', 'port': 8443, 'targetPort': 'api', 'protocol': 'TCP'}]"
+check workload "obj('Service', 'metabase-api')['metadata']['annotations']['service.beta.openshift.io/serving-cert-secret-name'] == 'metabase-api-tls'"
+check workload "obj('NetworkPolicy', 'metabase')['spec']['ingress'][1] == {'from': [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'mkt'}}}, {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'ops'}}}], 'ports': [{'protocol': 'TCP', 'port': 8443}]}"
+check workload "obj('Route')['spec']['to']['name'] == 'metabase' and all(c['securityContext']['runAsNonRoot'] for c in pod()['containers'])"
+check workload "ctr('kube-rbac-proxy')['image'] == 'quay.io/brancz/kube-rbac-proxy:v0.23.0' and ctr('workload-bridge')['image'].startswith('registry.access.redhat.com/ubi9/python-312-minimal:')"
+# values reused from a release before 0.2.0 (helm upgrade --reuse-values) have no
+# workloadAccess map, or only what the user set: the template falls back to the defaults
+OUT=$(render --set oauthProxy.enabled=true --set workloadAccess=null)
+check reuse-off "not obj('Service', 'metabase-api') and [c['name'] for c in pod()['containers']] == ['metabase', 'oauth-proxy']"
+# an existing Secret: the chart's own Secret holds random values that differ per render
+DEFAULTS=$(render "${WL[@]}" --set secrets.existingSecret=mine)
+OUT=$(render "${WL[@]}" --set secrets.existingSecret=mine --set workloadAccess.rbacProxy=null --set workloadAccess.bridge=null --set workloadAccess.adminKeySecret=null)
+check reuse-on "[v for v in pod()['volumes'] if v['name'] == 'admin-key'][0]['secret']['secretName'] == 'metabase-workload-admin' and env('workload-bridge')['ADMIN_KEY_FILE'] == '/etc/metabase-admin/api-key'"
+[ "$OUT" = "$DEFAULTS" ] || { echo "FAIL reuse-on: the fallbacks differ from values.yaml"; fail=1; }
+OUT=$(render "${WL[@]}" --set 'workloadAccess.audiences={metabase}')
+check workload-audience "'--auth-token-audiences=metabase' in ctr('kube-rbac-proxy')['args']"
+render --set workloadAccess.enabled=true --set workloadAccess.emailDomain=x | grep -q 'workloadAccess needs oauthProxy.enabled' \
+  || { echo "FAIL workload: renders without the login proxy"; fail=1; }
+render --set oauthProxy.enabled=true --set workloadAccess.enabled=true | grep -q 'workloadAccess.emailDomain is required' \
+  || { echo "FAIL workload: renders without emailDomain"; fail=1; }
 
 OUT=$(render --set oauthProxy.enabled=true --set 'oauthProxy.allowedGroups={a,b}' --set oauthProxy.loginClusterRole=login)
 check groups "[s['name'] for s in obj('RoleBinding', 'metabase-app-login')['subjects']] == ['a', 'b']"

@@ -1,9 +1,26 @@
 {{- $proxy := .Values.oauthProxy }}
 {{- $port := ternary 4180 3000 $proxy.enabled }}
 {{- $groups := and $proxy.allowedGroups $proxy.loginClusterRole }}
-{{- $api := and $proxy.enabled $proxy.apiFrom }}
+{{- /* nil-safe: values reused from a release before 0.2.0 (helm upgrade --reuse-values)
+have no workloadAccess map; the fallbacks equal the defaults of values.yaml */}}
+{{- $wl := .Values.workloadAccess | default dict }}
+{{- $rbacImage := dig "rbacProxy" "image" "quay.io/brancz/kube-rbac-proxy:v0.23.0" $wl }}
+{{- $rbacResources := dig "rbacProxy" "resources" (dict "requests" (dict "cpu" "5m" "memory" "32Mi") "limits" (dict "memory" "128Mi")) $wl }}
+{{- $bridgeImage := dig "bridge" "image" "registry.access.redhat.com/ubi9/python-312-minimal:9.8-1793637445" $wl }}
+{{- $bridgeResources := dig "bridge" "resources" (dict "requests" (dict "cpu" "10m" "memory" "32Mi") "limits" (dict "cpu" "200m" "memory" "128Mi")) $wl }}
+{{- $keyName := dig "adminKeySecret" "name" "metabase-workload-admin" $wl }}
+{{- $keyKey := dig "adminKeySecret" "key" "api-key" $wl }}
 {{- if and $proxy.enabled $proxy.allowedGroups (not $proxy.loginClusterRole) }}
 {{- fail "oauthProxy.loginClusterRole is required with oauthProxy.allowedGroups" }}
+{{- end }}
+{{- if $proxy.apiFrom }}
+{{- fail "oauthProxy.apiFrom was removed: a workload calls the API with its ServiceAccount through workloadAccess" }}
+{{- end }}
+{{- if and $wl.enabled (not $proxy.enabled) }}
+{{- fail "workloadAccess needs oauthProxy.enabled: Metabase then listens on loopback only" }}
+{{- end }}
+{{- if $wl.enabled }}
+{{- $_ := required "workloadAccess.emailDomain is required with workloadAccess.enabled" $wl.emailDomain }}
 {{- end }}
 {{- if $proxy.enabled }}
 apiVersion: v1
@@ -42,6 +59,77 @@ subjects:
 {{- end }}
 ---
 {{- end }}
+{{- if $wl.enabled }}
+# Workload access: kube-rbac-proxy checks the caller's ServiceAccount token, the bridge
+# turns the caller into its own Metabase user (files/workload_bridge.py)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metabase-workload
+  labels:
+    app: metabase
+    app.kubernetes.io/name: metabase
+    app.kubernetes.io/component: workload-access
+    {{- include "metabase.commonLabels" $ | nindent 4 }}
+data:
+  workload_bridge.py: |
+    {{- .Files.Get "files/workload_bridge.py" | nindent 4 }}
+  callers.json: {{ $wl.callers | default list | toJson | quote }}
+  # what a caller must be allowed: services/proxy on Service metabase-api
+  rbac.yaml: |
+    authorization:
+      resourceAttributes:
+        namespace: {{ .Release.Namespace }}
+        apiVersion: v1
+        resource: services
+        subresource: proxy
+        name: metabase-api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: metabase-api-caller
+  labels:
+    app: metabase
+    app.kubernetes.io/name: metabase
+    app.kubernetes.io/component: workload-access
+    {{- include "metabase.commonLabels" $ | nindent 4 }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - services/proxy
+  resourceNames:
+  - metabase-api
+  verbs:
+  - get
+  - create
+  - update
+  - delete
+{{- with $wl.callers }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: metabase-api-caller
+  labels:
+    app: metabase
+    app.kubernetes.io/name: metabase
+    app.kubernetes.io/component: workload-access
+    {{- include "metabase.commonLabels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: metabase-api-caller
+subjects:
+{{- range . }}
+- kind: ServiceAccount
+  name: {{ required "workloadAccess.callers[].serviceAccount is required" .serviceAccount }}
+  namespace: {{ required "workloadAccess.callers[].namespace is required" .namespace }}
+{{- end }}
+{{- end }}
+---
+{{- end }}
 # Only the router reaches the login proxy; Metabase itself listens on loopback
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -66,13 +154,17 @@ spec:
     ports:
     - protocol: TCP
       port: 4180
-  {{- with $api }}
-  # API clients past the login proxy (oauthProxy.apiFrom); Metabase checks their API key
+  {{- if and $wl.enabled $wl.callers }}
+  # workloads from the namespaces of workloadAccess.callers; kube-rbac-proxy checks each call
   - from:
-    {{- toYaml . | nindent 4 }}
+    {{- range $wl.callers }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .namespace }}
+    {{- end }}
     ports:
     - protocol: TCP
-      port: 3000
+      port: 8443
   {{- end }}
 ---
 {{- end }}
@@ -114,8 +206,8 @@ spec:
         image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         env:
-        {{- if and $proxy.enabled (not $api) }}
-        # only the login proxy in this pod reaches Metabase
+        {{- if $proxy.enabled }}
+        # only the proxies in this pod reach Metabase
         - name: MB_JETTY_HOST
           value: 127.0.0.1
         {{- else }}
@@ -165,11 +257,6 @@ spec:
         {{- if not $proxy.enabled }}
         ports:
         - name: http
-          containerPort: 3000
-          protocol: TCP
-        {{- else if $api }}
-        ports:
-        - name: api
           containerPort: 3000
           protocol: TCP
         {{- end }}
@@ -240,9 +327,99 @@ spec:
         securityContext:
           {{- include "metabase.restricted" . | nindent 10 }}
       {{- end }}
+      {{- if $wl.enabled }}
+      # checks the caller's ServiceAccount token and its right on Service metabase-api;
+      # ServiceAccount metabase needs ClusterRole system:auth-delegator (README)
+      - name: kube-rbac-proxy
+        image: {{ $rbacImage }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args:
+        - --secure-listen-address=0.0.0.0:8443
+        - --upstream=http://127.0.0.1:8082/
+        - --config-file=/etc/kube-rbac-proxy/rbac.yaml
+        - --tls-cert-file=/etc/tls/private/tls.crt
+        - --tls-private-key-file=/etc/tls/private/tls.key
+        - --auth-header-fields-enabled=true
+        - --auth-header-user-field-name=X-Remote-User
+        - --auth-header-groups-field-name=X-Remote-Group
+        {{- with $wl.audiences }}
+        - --auth-token-audiences={{ join "," . }}
+        {{- end }}
+        ports:
+        - name: api
+          containerPort: 8443
+          protocol: TCP
+        readinessProbe:
+          tcpSocket:
+            port: api
+          periodSeconds: 10
+        resources:
+          {{- toYaml $rbacResources | nindent 10 }}
+        securityContext:
+          {{- include "metabase.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: workload
+          mountPath: /etc/kube-rbac-proxy/rbac.yaml
+          subPath: rbac.yaml
+          readOnly: true
+        - name: api-tls
+          mountPath: /etc/tls/private
+          readOnly: true
+      - name: workload-bridge
+        image: {{ $bridgeImage }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - python3
+        - /opt/bridge/workload_bridge.py
+        env:
+        - name: METABASE_URL
+          value: http://127.0.0.1:3000
+        - name: EMAIL_DOMAIN
+          value: {{ $wl.emailDomain | quote }}
+        - name: CALLERS_FILE
+          value: /opt/bridge/callers.json
+        - name: ADMIN_KEY_FILE
+          value: /etc/metabase-admin/{{ $keyKey }}
+        - name: LISTEN_PORT
+          value: "8082"
+        readinessProbe:
+          # the bridge listens on loopback only, out of reach of an httpGet probe
+          exec:
+            command:
+            - python3
+            - -c
+            - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8082/healthz", timeout=3)
+          periodSeconds: 10
+          timeoutSeconds: 5
+        resources:
+          {{- toYaml $bridgeResources | nindent 10 }}
+        securityContext:
+          {{- include "metabase.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: workload
+          mountPath: /opt/bridge
+          readOnly: true
+        - name: admin-key
+          mountPath: /etc/metabase-admin
+          readOnly: true
+      {{- end }}
       volumes:
       - name: tmp
         emptyDir: {}
+      {{- if $wl.enabled }}
+      - name: workload
+        configMap:
+          name: metabase-workload
+      - name: api-tls
+        secret:
+          secretName: metabase-api-tls
+      # an Administrators API key that an admin creates in Metabase after the first start;
+      # until then the bridge answers 502
+      - name: admin-key
+        secret:
+          secretName: {{ $keyName }}
+          optional: true
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -261,14 +438,31 @@ spec:
     port: {{ $port }}
     targetPort: http
     protocol: TCP
-  {{- if $api }}
-  # the Metabase API past the login proxy, for the peers of oauthProxy.apiFrom
+---
+{{- if $wl.enabled }}
+# the Metabase API for workloads, with the caller's ServiceAccount token as bearer
+apiVersion: v1
+kind: Service
+metadata:
+  name: metabase-api
+  labels:
+    app: metabase
+    app.kubernetes.io/name: metabase
+    app.kubernetes.io/component: workload-access
+    {{- include "metabase.commonLabels" $ | nindent 4 }}
+  annotations:
+    # the proxy's certificate, from the OpenShift service CA
+    service.beta.openshift.io/serving-cert-secret-name: metabase-api-tls
+spec:
+  selector:
+    app.kubernetes.io/name: metabase
+  ports:
   - name: api
-    port: 3000
+    port: 8443
     targetPort: api
     protocol: TCP
-  {{- end }}
 ---
+{{- end }}
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:

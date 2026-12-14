@@ -23,8 +23,12 @@ the browser.
 | `route.hostname` | empty | Hostname. Empty: OpenShift assigns one. Also Metabase's site URL. |
 | `oauthProxy.enabled` | `false` | OpenShift login before Metabase. |
 | `oauthProxy.allowedGroups` | empty | Groups that pass the login. Empty: who may view this project's Services. |
-| `oauthProxy.apiFrom` | empty | NetworkPolicy peers that call the Metabase API with an API key on Service port 3000, past the login proxy. |
 | `oauthProxy.loginClusterRole` | empty | ClusterRole with verb `login` on `services/proxy`, bound to the groups; required with `allowedGroups`. |
+| `workloadAccess.enabled` | `false` | Workloads call the Metabase API with their ServiceAccount token. Needs `oauthProxy.enabled`. |
+| `workloadAccess.emailDomain` | empty | Domain of the workload users' addresses, such as `<cluster>.openshift.eu`. Required with `workloadAccess.enabled`. |
+| `workloadAccess.callers` | empty | ServiceAccounts that may call, each `{namespace, serviceAccount, groups}`. |
+| `workloadAccess.audiences` | empty | Audiences a caller's token must carry. Empty: the API server's audience. |
+| `workloadAccess.adminKeySecret` | `metabase-workload-admin` / `api-key` | Secret with a Metabase API key of the Administrators group. |
 | `database.instances` | `1` | PostgreSQL instances. `2` adds a standby. |
 | `database.size` | `5Gi` | Size of the database volume of each instance. |
 | `database.backup.enabled` | `false` | Daily backup through the barman-cloud plugin. |
@@ -46,8 +50,44 @@ Argo CD, generates a new value on every render: set `secrets.encryptionKey` and
 ## How to login
 
 - **Single sign-on**: with `oauthProxy.enabled` the OpenShift login comes first; Metabase OSS then asks for its own account.
-- **API clients in the cluster**: a workload has no OpenShift login session. With `oauthProxy.apiFrom`, the peers listed there reach Metabase on Service port `api` (3000) and authenticate with a Metabase API key (`x-api-key`); the NetworkPolicy admits no one else on that port.
+- **Workloads in the cluster**: with `workloadAccess.enabled`, a ServiceAccount in `workloadAccess.callers` calls `https://metabase-api.<namespace>.svc:8443/api/...` with its own token as `Authorization: Bearer`. See [Workload access](#workload-access).
 - **Admin user**: Metabase has no default password. The first visitor of the site creates the admin account.
+
+## Workload access
+
+A workload identifies itself with its Kubernetes ServiceAccount; it holds no Metabase
+credential.
+
+```mermaid
+sequenceDiagram
+    participant W as Workload
+    participant P as kube-rbac-proxy
+    participant B as workload bridge
+    participant M as Metabase
+    W->>P: /api/... with its ServiceAccount token
+    P->>P: TokenReview, then SubjectAccessReview on services/proxy metabase-api
+    P->>B: request with X-Remote-User system:serviceaccount:<ns>:<sa>
+    B->>M: user <sa>-<ns>@<emailDomain> in its groups (admin API key)
+    B->>M: the request with that user's session
+```
+
+- Each caller is its own Metabase user `<serviceAccount>-<namespace>@<emailDomain>` and
+  sees what its Metabase groups may see. The address follows the platform's agent
+  identity. A deactivated or administrator user is refused.
+- Metabase OSS has no login by header. The bridge sets the user a random password held
+  only in its memory and opens a session with it; no person learns that password.
+- The bridge listens on loopback only, so only the proxy in the pod reaches it. It drops
+  the caller's `Authorization`, cookies and API key headers, and refuses `/api/session`.
+- The NetworkPolicy admits port 8443 from the callers' namespaces only.
+
+Set up once:
+
+1. Bind ClusterRole `system:auth-delegator` to ServiceAccount `metabase` of the release:
+   the proxy reviews tokens with it. A cluster-scoped binding: the platform team adds it.
+2. In Metabase, create the groups the callers name and give them their permissions.
+3. Create an API key in the Administrators group and store it in the Secret
+   `workloadAccess.adminKeySecret` (default `metabase-workload-admin`, key `api-key`).
+   Until then the bridge answers 502.
 
 ## Delivery instructions
 
