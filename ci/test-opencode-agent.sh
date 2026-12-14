@@ -78,11 +78,11 @@ check default 'obj("PersistentVolumeClaim", "sam-agent-data")["spec"]["resources
 check default 'obj("PersistentVolumeClaim", "sam-agent-data")["metadata"]["annotations"]["argocd.argoproj.io/sync-options"] == "Delete=false,Prune=false"'
 check "default namespace" 'all(d["metadata"].get("namespace", "test") == "test" for d in docs)'
 check "owner email only" 'proxy()["emails.txt"].split() == ["sam@example.com"]'
-check "flock" '"flock -x /workspace/.opencode.lock" in " ".join(ctr("opencode")["command"])'
-check "flock wraps opencode" '"exec flock -x /workspace/.opencode.lock sh -c" in " ".join(ctr("opencode")["command"]) and "sh /etc/opencode-agent/backup-db.sh && exec opencode serve --hostname 127.0.0.1 --port 4096" in " ".join(ctr("opencode")["command"])'
+check "serve wraps opencode" '"exec sh /etc/opencode-agent/serve.sh opencode serve --hostname 127.0.0.1 --port 4096" in " ".join(ctr("opencode")["command"])'
+check "serve takes the lock" '"/workspace/.opencode.lock" in cfg()["serve.sh"] and "backup-db.sh" in cfg()["serve.sh"]'
+# Ready only once OpenCode listens; it binds 127.0.0.1, so an exec probe
+check "opencode readiness" '"curl -s -o /dev/null --max-time 2 http://127.0.0.1:4096/" in ctr("opencode")["readinessProbe"]["exec"]["command"][-1] and "/tmp/opencode-handover-unanswered" in ctr("opencode")["readinessProbe"]["exec"]["command"][-1] and "/tmp/opencode-handover-unanswered" in cfg()["serve.sh"]'
 check "db backup" '"backup-db.sh" in cfg() and env("opencode")["OPENCODE_DB_BACKUP_DIR"] == "/workspace/.home/backup"'
-# the adapter answers A2A while another pod still holds the lock
-check "adapter readiness" '"readinessProbe" not in byo() or "4096" not in json.dumps(byo()["readinessProbe"])'
 check "generated secrets" 'len(secret("sam-agent-server-password", "password")) == 48 and len(secret("sam-agent-a2a-auth", "token")) == 48 and len(secret("sam-agent-cookie-secret", "cookie-secret")) == 32'
 check "a2a credentials" 'json.loads(secret("sam-agent-a2a-auth", "credentials"))[0]["token"] == secret("sam-agent-a2a-auth", "token")'
 check "proxy password" 'secret("sam-agent-server-password", "oauth-proxy.cfg") == "basic_auth_password = " + json.dumps(secret("sam-agent-server-password", "password")) + "\n" and "basic-auth-header" not in obj("Secret", "sam-agent-server-password")["data"]'
