@@ -24,6 +24,12 @@ spec:
     - port: 80
       protocol: TCP
     {{- end }}
+    {{- /* the public Service maps its http port to the ACME listener port, and
+       a policy ACL sees the target port after the service DNAT */ -}}
+    {{- if and .Values.mailService.ports.http .Values.upstream.ingress.acmePort }}
+    - port: {{ .Values.upstream.ingress.acmePort }}
+      protocol: TCP
+    {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
