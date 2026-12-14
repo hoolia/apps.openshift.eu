@@ -57,7 +57,7 @@ workloadAccess:
   # certificate) with their own ServiceAccount token; each ServiceAccount is its own
   # Metabase user <serviceAccount>-<namespace>@<emailDomain>. Needs oauthProxy.enabled
   enabled: false
-  # domain of the workload users' addresses, such as <cluster>.openshift.eu
+  # domain of the workload users' addresses, such as <cluster>.example.org
   emailDomain: ""
   # ServiceAccounts that may call, each {namespace, serviceAccount, groups}; groups are
   # Metabase groups, created and given their permissions by a Metabase admin
