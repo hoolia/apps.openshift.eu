@@ -23,6 +23,9 @@ SPEC.loader.exec_module(gate)
 
 TOKEN = "ab" * 32
 SESSION = [("access-token", "at"), ("client", "cl"), ("uid", "ann@example.com")]
+# a conversation list of some hundred kilobytes, with non-ASCII text
+BIG = json.dumps({"data": {"meta": {"all_count": 1788}, "payload": [
+    {"id": i, "messages": [{"content": "Grüße, wie geht es? " * 20}]} for i in range(400)]}}).encode()
 
 
 class FakeChatwoot(http.server.BaseHTTPRequestHandler):
@@ -52,6 +55,26 @@ class FakeChatwoot(http.server.BaseHTTPRequestHandler):
             data = self.connection.recv(1024)
             self.connection.sendall(b"echo:" + data)
             self.close_connection = True
+            return
+        if self.path.startswith("/api/v1/accounts/1/big"):
+            # a large list as Chatwoot sends it: with a length, or chunked (Rack streaming)
+            FakeChatwoot.seen.append({"method": self.command, "path": self.path,
+                                      "headers": {k.lower(): v for k, v in self.headers.items()}})
+            out = BIG
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("ETag", 'W/"big"')
+            if self.path.endswith("?chunked"):
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                for i in range(0, len(out), 7000):
+                    part = out[i:i + 7000]
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part))
+                self.wfile.write(b"0\r\n\r\n")
+            else:
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
             return
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
@@ -141,6 +164,21 @@ class MobileGateTest(unittest.TestCase):
                              ("GET", "/api/v2/accounts/1/reports"),
                              ("GET", "/auth/validate_token"), ("DELETE", "/auth/sign_out")):
             self.assertEqual(self.call(method, path, SESSION, b"{}" if method == "POST" else None)[0], 200, path)
+
+    def test_large_lists_arrive_whole_and_uncompressed(self):
+        # the app's conversation list through the gate, as OkHttp asks for it: the gate asks
+        # Chatwoot for no compression and no 304, and the bytes arrive as Chatwoot sent them
+        for path in ("/api/v1/accounts/1/big", "/api/v1/accounts/1/big?chunked"):
+            status, resp, data = self.call("GET", path, SESSION + [
+                ("Accept", "application/json, text/plain, */*"), ("Accept-Encoding", "gzip"),
+                ("If-None-Match", 'W/"big"'), ("User-Agent", "okhttp/4.12.0")])
+            self.assertEqual(status, 200, path)
+            self.assertEqual(data, BIG, path)
+            self.assertEqual(json.loads(data)["data"]["meta"]["all_count"], 1788)
+            self.assertIsNone(resp.getheader("Content-Encoding"))
+            seen = FakeChatwoot.seen[-1]["headers"]
+            self.assertNotIn("accept-encoding", seen)
+            self.assertNotIn("if-none-match", seen)
 
     def test_websocket_is_tunnelled(self):
         sock = socket.create_connection(("127.0.0.1", self.proxy.server_address[1]), timeout=10)
