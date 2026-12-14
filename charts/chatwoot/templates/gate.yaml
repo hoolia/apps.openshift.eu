@@ -68,8 +68,11 @@ spec:
         # the API through the token map: a workload's clientId selects its Chatwoot token
         - --upstream=http://127.0.0.1:8084/api/
         {{- end }}
-        # the dashboard's login page goes to the bridge
+        # the dashboard's login page goes to the bridge; oauth2-proxy matches a path
+        # without a trailing slash exactly, so its subpaths (/app/login/mobile, the
+        # dashboard's SAML page) need their own prefix
         - --upstream=http://127.0.0.1:8081/app/login
+        - --upstream=http://127.0.0.1:8081/app/login/
         {{- if .Values.copilotPanel.enabled }}
         # the agent panel in the conversation sidebar, behind the same login
         - --upstream=http://127.0.0.1:8082/agent-panel/
@@ -165,6 +168,11 @@ spec:
         # /app/login/mobile hands the mobile app a one-time login token for this host
         - name: MOBILE_HOST
           value: {{ include "wrapper.mobileHost" . | quote }}
+        {{- if .Values.sso.mobileApp.ssoButton }}
+        # /app/login/mobile?target=app answers the app's own SSO button
+        - name: MOBILE_SSO
+          value: "1"
+        {{- end }}
         {{- end }}
         - name: PYTHONUNBUFFERED
           value: "1"
@@ -230,6 +238,13 @@ spec:
           value: "3000"
         - name: LISTEN_PORT
           value: "8085"
+        {{- if .Values.sso.mobileApp.ssoButton }}
+        # the app's SSO button goes to single sign-on on the main host
+        - name: SSO_URL
+          value: {{ printf "https://%s/app/login/mobile?target=app" .Values.route.hostname | quote }}
+        - name: UPSTREAM_HOST_HEADER
+          value: {{ .Values.route.hostname | quote }}
+        {{- end }}
         - name: PYTHONUNBUFFERED
           value: "1"
         ports:

@@ -44,6 +44,15 @@ def routes():
             method, _, rx = rule.partition("=") if re.match(r"^[A-Z]+=", rule) else ("", "", rule)
             out.append((method, re.compile(rx)))
     return out
+def upstream(path):
+    """The upstream oauth2-proxy picks: a trailing slash matches a prefix, no slash only that path."""
+    best = None
+    for a in args():
+        if not a.startswith("--upstream="): continue
+        u = a.split("=", 1)[1]; p = "/" + u.split("/", 3)[3] if u.count("/") >= 3 else "/"
+        if (p.endswith("/") and path.startswith(p)) or path == p:
+            if best is None or len(p) > len(best[1]): best = (u, p)
+    return best[0] if best else None
 def public(method, path): return any((not m or m == method) and rx.search(path) for m, rx in routes())
 def secret(name, key): return base64.b64decode(obj("Secret", name)["data"][key]).decode()
 sys.exit(0 if ('"$2"') else 1)
@@ -96,7 +105,8 @@ check "route to the gate" 'obj("Route", "chatwoot")["spec"]["to"]["name"] == "ch
 check "no route reader with a hostname" 'not obj("Role", "chatwoot-route") and all(p.get("automountServiceAccountToken") is False for p in pods())'
 check "gate containers" '[c["name"] for c in pod("chatwoot-gate")["containers"]] == ["oauth2-proxy", "login-bridge"]'
 check "bridge has no port" '"ports" not in ctr("chatwoot-gate", "login-bridge") and env("chatwoot-gate", "login-bridge")["LISTEN_PORT"] == "8081" and obj("Service", "chatwoot-gate")["spec"]["ports"] == [{"name": "http", "port": 4180, "targetPort": "proxy"}]'
-check "bridge upstream on loopback" '[a for a in args() if a.startswith("--upstream=")] == ["--upstream=http://chatwoot-web:3000/", "--upstream=http://127.0.0.1:8081/app/login"]'
+check "bridge upstream on loopback" '[a for a in args() if a.startswith("--upstream=")] == ["--upstream=http://chatwoot-web:3000/", "--upstream=http://127.0.0.1:8081/app/login", "--upstream=http://127.0.0.1:8081/app/login/"]'
+check "login paths reach the bridge" 'all(upstream(p).startswith("http://127.0.0.1:8081/") for p in ("/app/login", "/app/login/mobile", "/app/login/sso")) and upstream("/app/accounts/1/dashboard") == "http://chatwoot-web:3000/" and upstream("/app/loginx") == "http://chatwoot-web:3000/"'
 check "proxy passes no tokens" 'all(a in args() for a in ("--pass-access-token=false", "--pass-authorization-header=false", "--set-xauthrequest=false", "--skip-auth-strip-headers=true", "--pass-user-headers=true", "--cookie-secure=true"))'
 check "allowed group" '"--allowed-group=acme-chatwoot" in args() and env("chatwoot-gate", "login-bridge")["ALLOWED_GROUPS"] == "acme-chatwoot" and env("chatwoot-gate", "login-bridge")["ADMIN_GROUPS"] == "acme-admins"'
 check "client id from the host" 'not [a for a in args() if a.startswith("--client-id")] and "--config=/run/chatwoot/oauth2-proxy.cfg" in args() and ctr("chatwoot-gate", "route-host")["command"][-1] == "cw.example.com"'
@@ -477,5 +487,9 @@ check "mobile app opens no gate path" 'not public("GET", "/api") and not public(
 fails "mobile app needs a host" "sso.mobileApp.hostname is required" "${SSO[@]}" --set sso.mobileApp.enabled=true
 fails "mobile app host is its own" "must differ from route.hostname" "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=cw.example.com
 fails "mobile app needs the gate" "sso.mobileApp.enabled needs sso.enabled" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com
+check "no SSO button by default" '"SSO_URL" not in env("chatwoot-gate", "mobile-gate") and "UPSTREAM_HOST_HEADER" not in env("chatwoot-gate", "mobile-gate") and "MOBILE_SSO" not in env("chatwoot-gate", "login-bridge")'
+OUT=$(render "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.chatwoot.com.cw.apps.example.org --set sso.mobileApp.ssoButton=true)
+check "SSO button to the bridge" 'env("chatwoot-gate", "mobile-gate")["SSO_URL"] == "https://cw.example.com/app/login/mobile?target=app" and env("chatwoot-gate", "mobile-gate")["UPSTREAM_HOST_HEADER"] == "cw.example.com" and env("chatwoot-gate", "login-bridge")["MOBILE_SSO"] == "1" and obj("Route", "chatwoot-mobile")["spec"]["host"] == "app.chatwoot.com.cw.apps.example.org"'
+fails "SSO button needs the app's host name" "contains app.chatwoot.com" "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com --set sso.mobileApp.ssoButton=true
 
 [ $fail = 0 ] && echo "PASS charts/chatwoot render" || exit 1

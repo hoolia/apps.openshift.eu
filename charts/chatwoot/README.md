@@ -176,6 +176,37 @@ leaving an allowed group does not end it before then, so deactivate a departing 
 Chatwoot account as well. The deep link is a custom URL scheme, so another app on the phone
 that registers `chatwootapp://` could receive the token instead.
 
+#### The app's own SSO button
+
+The app shows its "Login via SSO" button only when the installation URL contains
+`app.chatwoot.com` (the app's `LoginScreen`, a check on the stored `https://<host>/`). With
+`sso.mobileApp.ssoButton` and a `sso.mobileApp.hostname` that contains it, for example
+`app.chatwoot.com.cw.apps.example.org`, the button logs staff in without a page or a link:
+
+```mermaid
+sequenceDiagram
+    participant A as Chatwoot app
+    participant M as https://mobileApp.hostname
+    participant G as https://hostname (gate)
+    participant C as Chatwoot
+    A->>M: tap "Login via SSO": GET /app/login/sso?target=mobile (in-app browser)
+    M-->>A: 302 https://hostname/app/login/mobile?target=app
+    A->>G: single sign-on login
+    G-->>A: 302 chatwootapp://sso/callback?email=...&sso_auth_token=...
+    A->>M: POST /auth/sign_in {email, sso_auth_token}
+    M->>C: passed on, with Host route.hostname
+```
+
+- The app takes `chatwootapp://sso/callback` only inside the login it started, so the
+  redirect skips the confirmation page of `/app/login/mobile`.
+- The proxy sends Chatwoot `route.hostname` as `Host` and `X-Forwarded-Host`.
+- A DNS wildcard such as `*.apps.example.org` resolves the host, but a wildcard certificate
+  covers one label only: the Route needs its own certificate, for example cert-manager
+  annotations in `sso.mobileApp.routeAnnotations`.
+- The deep link of `/app/login/mobile` keeps working, for an app version without the
+  button.
+- The custom URL scheme risk stays as above.
+
 ### Customer page
 
 With `sso.public.customerPage.enabled`, `GET /` of the host is a page for customers instead

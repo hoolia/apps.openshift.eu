@@ -262,6 +262,11 @@
               "type": "object",
               "title": "Annotations of the app's Route"
             },
+            "ssoButton": {
+              "type": "boolean",
+              "title": "The app's own SSO button",
+              "description": "On: GET /app/login/sso?target=mobile on the app host starts single sign-on and returns the one-time token to the app. Needs a hostname that contains app.chatwoot.com."
+            },
             "resources": {
               "type": "object",
               "title": "Resources"
