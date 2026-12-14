@@ -33,5 +33,14 @@ OUT=$(render --set examples.enabled=true \
   --set 'remoteMCPServers[0].url=http://kagent-tools.team:8084/mcp')
 has both "choose one"
 
+# The login client keeps every realm default scope, acr included (EDP operator 1.37 keeps
+# exactly the listed scopes)
+OUT=$(render --show-only templates/keycloakclient.yaml --set login.provider=oidc \
+  --set login.oidc.clientId=acme-kagent --set login.oidc.keycloakClient.create=true \
+  --set route.host=kagent.example.com --set upstream.oauth2-proxy.enabled=true \
+  --set upstream.controller.auth.mode=trusted-proxy)
+SCOPES=$(echo "$OUT" | sed -n '/^  defaultClientScopes:/,/^  [a-z]/p' | sed -n 's/^  - //p' | tr '\n' ',')
+[ "$SCOPES" = "acr,basic,email,profile,roles,web-origins," ] || { echo "FAIL login-scopes: $SCOPES"; fail=1; }
+
 [ $fail = 0 ] && echo "OK kagent"
 exit $fail
