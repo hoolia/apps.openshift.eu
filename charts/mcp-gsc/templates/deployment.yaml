@@ -32,23 +32,34 @@ spec:
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         # upstream publishes no image: uv installs the pinned release into /tmp
-        {{- if eq $g.auth "oauth" }}
+        {{- if include "mcp-gsc.oauth" . }}
         # The server refreshes the user's token into $GSC_CONFIG_DIR/token.json, so it gets a
         # writable copy. The directory is then made read-only: the tool reauthenticate cannot
-        # delete the token, and without a client secrets file no browser login starts.
+        # delete the token, and without a client secrets file no browser login starts. A
+        # Secret that appears or changes after the start is copied within a minute.
         command:
         - sh
         - -c
         - |
           set -e
-          mkdir -p "$GSC_CONFIG_DIR"
-          chmod 700 "$GSC_CONFIG_DIR"
-          rm -f "$GSC_CONFIG_DIR/token.json"
-          if [ -s /etc/gsc/credentials.json ]; then
-            cp /etc/gsc/credentials.json "$GSC_CONFIG_DIR/token.json"
-            chmod 600 "$GSC_CONFIG_DIR/token.json"
-          fi
-          chmod 500 "$GSC_CONFIG_DIR"
+          d="$GSC_CONFIG_DIR"; src=/etc/gsc/credentials.json; last=
+          sync_token() {
+            [ -s "$src" ] || return 0
+            sum=$(md5sum < "$src")
+            [ "$sum" != "$last" ] || return 0
+            chmod 700 "$d"
+            cp "$src" "$d/.token.json"
+            chmod 600 "$d/.token.json"
+            mv -f "$d/.token.json" "$d/token.json"
+            chmod 500 "$d"
+            last=$sum
+          }
+          mkdir -p "$d"
+          chmod 700 "$d"
+          rm -f "$d/token.json" "$d/.token.json"
+          sync_token
+          chmod 500 "$d"
+          (while sleep 60; do sync_token || true; done) &
           exec uvx --from "$GSC_PACKAGE" mcp-gsc
         {{- else }}
         command:
@@ -73,7 +84,7 @@ spec:
           value: 0.0.0.0
         - name: MCP_PORT
           value: {{ .Values.port | quote }}
-        {{- if eq $g.auth "oauth" }}
+        {{- if include "mcp-gsc.oauth" . }}
         - name: GSC_CONFIG_DIR
           value: /tmp/gsc
         - name: GSC_PACKAGE

@@ -42,11 +42,17 @@ app.kubernetes.io/name: mcp-gsc
 {{/* true when a key source exists: the backend and RemoteMCPServer are rendered */}}
 {{- define "mcp-gsc.ready" -}}
 {{- $s := .Values.secrets -}}
-{{- $inline := ternary $s.oauth.refreshToken $s.serviceAccountJson (eq .Values.gsc.auth "oauth") -}}
+{{- $o := $s.oauth | default dict -}}
+{{- $inline := ternary (and $o.clientId $o.clientSecret $o.refreshToken) $s.serviceAccountJson (include "mcp-gsc.oauth" . | eq "true") -}}
 {{- if and .Values.enabled (or $s.existingSecret (eq $s.type "externalSecret") $inline) }}true{{ end -}}
+{{- end -}}
+
+{{/* "true" when the server reads Search Console as a Google user; safe when gsc.auth is unset */}}
+{{- define "mcp-gsc.oauth" -}}
+{{- if eq (default "serviceAccount" (.Values.gsc | default dict).auth) "oauth" }}true{{ end -}}
 {{- end -}}
 
 {{/* authorized_user JSON of a Google user; an expiry in the past makes the server refresh at once */}}
 {{- define "mcp-gsc.authorizedUser" -}}
-{{- dict "type" "authorized_user" "client_id" .clientId "client_secret" .clientSecret "refresh_token" .refreshToken "token_uri" "https://oauth2.googleapis.com/token" "expiry" "1970-01-01T00:00:00Z" | toJson -}}
+{{- dict "type" "authorized_user" "client_id" (.clientId | trim) "client_secret" (.clientSecret | trim) "refresh_token" (.refreshToken | trim) "token_uri" "https://oauth2.googleapis.com/token" "expiry" "1970-01-01T00:00:00Z" | toJson -}}
 {{- end -}}

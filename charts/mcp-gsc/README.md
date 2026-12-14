@@ -24,7 +24,7 @@ helm install gsc grncloud/mcp-gsc --set-file secrets.serviceAccountJson=key.json
 - `gsc.allowDestructive` (default: false): Tools that add and delete properties and sitemaps.
 - `gsc.dataState` (default: `all`): `final` returns finalized data only.
 - `gsc.extraEnv` (default: `{}`): Further server settings.
-- `gsc.auth` (default: `serviceAccount`): `oauth` reads Search Console as a Google user from `secrets.oauth.clientId`, `clientSecret` and `refreshToken`. The pod refreshes the access token itself; the tool `reauthenticate` cannot remove it.
+- `gsc.auth` (default: `serviceAccount`): `oauth` reads Search Console as a Google user from `secrets.oauth.clientId`, `clientSecret` and `refreshToken`. The pod refreshes the access token itself, takes a new or changed credential Secret within a minute, and the tool `reauthenticate` cannot remove the token. The server is ready only when all three values are set.
 - `secrets.type` (default: `kubernetes`): `kubernetes` writes the Secret `<name>-credentials` from `secrets.serviceAccountJson` (empty: no Secret); `externalSecret` reads the JSON key from field `secrets.externalSecret.property` (default `notes`) of vault item `secrets.externalSecret.item` (default `<release>-<name>`) in `secrets.externalSecret.storeName`.
   With `gsc.auth: oauth` it reads the three values from the item fields `secrets.externalSecret.oauth.clientIdProperty`, `clientSecretProperty` and `refreshTokenProperty` (default `login.username`, `login.password`, `notes`).
 - `secrets.existingSecret`, `secrets.existingSecretKey` (default: empty, `credentials.json`): Use an existing Secret instead; with `gsc.auth: oauth` the key holds an `authorized_user` JSON.
