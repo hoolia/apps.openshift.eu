@@ -558,5 +558,145 @@ class TargetTest(AgentTokenTest):
         self.assertEqual(self.tls.requests, [])
 
 
+DAILY = (b'{"error":{"type":"rate_limited","message":"Rate limit exceeded: rate limit violated for VK vk-test: '
+         b'[token limit exceeded (50009065/50000000, resets every 1d)]"}}')
+MINUTE = (b'{"error":{"type":"rate_limited","message":"Rate limit exceeded: rate limit violated for VK vk-test: '
+          b'[request limit exceeded (61/60, resets every 1m)]"}}')
+BUDGET = b'{"error":{"message":"Budget exceeded: VK vk-test budget exceeded: 10.0000 >= 10.0000 dollars"}}'
+
+
+class RefusingUpstream:
+    """A gateway that refuses every call with one status, headers and body; counts the calls."""
+
+    def __init__(self, status, body, headers=()):
+        self.calls = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                self.rfile.read(length)
+                outer.calls += 1
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = do_POST
+
+        self.server = serve(Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+
+class GatewayLimitTest(ProxyCase):
+    def refuse(self, status, body, headers=(), hold=300):
+        self.gateway = RefusingUpstream(status, body, headers)
+        self.addCleanup(self.gateway.server.shutdown)
+        self.settings = tp.Settings(token_file=self.token_file, upstream=self.gateway.url, port=0, limit_hold=hold)
+        self.proxy = tp.build_server(self.settings, port=0)
+        threading.Thread(target=self.proxy.serve_forever, daemon=True).start()
+        self.addCleanup(self.proxy.shutdown)
+        self.addCleanup(self.proxy.server_close)
+        self.port = self.proxy.server_port
+
+    def call(self, path="/v1/chat/completions"):
+        conn, resp = self.get(path, method="POST", body=b'{"model":"m"}', headers={"Content-Type": "application/json"})
+        return resp, resp.read()
+
+    def test_daily_limit_fails_fast_and_stops_further_calls(self):
+        self.refuse(429, DAILY)
+        resp, body = self.call()
+        self.assertEqual(resp.status, 429)
+        self.assertEqual(resp.getheader("x-should-retry"), "false")
+        self.assertIn(b"resets every 1d", body)
+        # the next calls of the agent, of this task or another, never reach the gateway
+        for _ in range(5):
+            resp, body = self.call()
+            self.assertEqual(resp.status, 429)
+            self.assertEqual(resp.getheader("x-should-retry"), "false")
+            self.assertIn(b"token limit exceeded", body)
+            self.assertGreater(int(resp.getheader("Retry-After")), 0)
+        self.assertEqual(self.gateway.calls, 1)
+
+    def test_budget_fails_fast(self):
+        self.refuse(402, BUDGET)
+        resp, body = self.call()
+        self.assertEqual((resp.status, resp.getheader("x-should-retry")), (402, "false"))
+        self.assertIn(b"Budget exceeded", body)
+
+    def test_short_rate_limit_passes_with_its_retry_after(self):
+        self.refuse(429, MINUTE, [("Retry-After", "3")])
+        for _ in range(3):
+            resp, body = self.call()
+            self.assertEqual(resp.status, 429)
+            self.assertIsNone(resp.getheader("x-should-retry"))
+            self.assertEqual(resp.getheader("Retry-After"), "3")
+            self.assertEqual(body, MINUTE)
+        self.assertEqual(self.gateway.calls, 3)
+
+    def test_long_retry_after_counts_as_a_hard_limit(self):
+        self.refuse(429, b'{"error":"slow down"}', [("Retry-After", "7200")])
+        resp, _ = self.call()
+        self.assertEqual(resp.getheader("x-should-retry"), "false")
+        self.call()
+        self.assertEqual(self.gateway.calls, 1)
+
+    def test_the_hold_ends(self):
+        self.refuse(429, DAILY, hold=1)
+        self.call()
+        time.sleep(1.2)
+        self.call()
+        self.assertEqual(self.gateway.calls, 2)
+
+    def test_a2a_and_mcp_calls_are_not_held(self):
+        self.refuse(429, DAILY)
+        self.call()
+        resp, _ = self.call("/a2a/team/peer/")
+        self.assertIsNone(resp.getheader("x-should-retry"))
+        self.assertEqual(self.gateway.calls, 2)
+
+    def test_reset_durations(self):
+        self.assertEqual(tp.duration_seconds("1d"), 86400)
+        self.assertEqual(tp.duration_seconds("24h0m0s"), 86400)
+        self.assertEqual(tp.duration_seconds("1m"), 60)
+        self.assertEqual(tp.duration_seconds("1M"), 2592000)
+        self.assertEqual(tp.duration_seconds("500ms"), 0.5)
+        self.assertIsNone(tp.duration_seconds("unknown"))
+        self.assertIsNone(tp.duration_seconds("1dx"))
+
+    def test_hard_limit_reasons(self):
+        self.assertTrue(tp.hard_limit(429, None, DAILY, 3600))
+        self.assertIsNone(tp.hard_limit(429, None, MINUTE, 3600))
+        self.assertIsNone(tp.hard_limit(429, 30, b"", 3600))
+        self.assertTrue(tp.hard_limit(429, None, b'{"message":"daily token limit reached"}', 3600))
+        self.assertTrue(tp.hard_limit(429, None, b'{"error":{"code":"insufficient_quota","message":"quota exceeded"}}', 3600))
+        # an hour-long reset is hard at the default threshold
+        hourly = DAILY.replace(b"1d", b"1h")
+        self.assertTrue(tp.hard_limit(429, None, hourly, 3600))
+        self.assertIsNone(tp.hard_limit(429, None, hourly, 7200))
+
+    def test_settings_from_env_read_the_limit_variables(self):
+        env = {"UPSTREAM": "https://gw.example", "LIMIT_FAIL_FAST_SECONDS": "600", "LIMIT_HOLD_SECONDS": "60"}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            settings = tp.Settings.from_env()
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertEqual((settings.limit_fail_fast, settings.limit_hold), (600, 60))
+
+
 if __name__ == "__main__":
     unittest.main()

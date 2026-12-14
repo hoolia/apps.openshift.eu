@@ -24,6 +24,15 @@ shortly before it expires. Response bodies stream through, so model answers (SSE
 
 `GET /healthz` answers 200 while the ServiceAccount token is readable.
 
+A model call (`/v1/...`) that the gateway refuses with 429 or 402 for a limit that does not
+clear within minutes gets the header `x-should-retry: false`, so the client fails it at
+once. Such a limit is a budget, a token or request limit that resets every
+`LIMIT_FAIL_FAST_SECONDS` (default 3600) or longer, such as a daily one, or a `Retry-After`
+of that length. For `LIMIT_HOLD_SECONDS` (default 300) after it, or the gateway's
+`Retry-After` when longer, the proxy answers model calls itself with the gateway's refusal
+and sends none to the gateway. Any other 429 passes unchanged with its `Retry-After`, and the
+client backs off.
+
 A request under `/_target/` reaches only a URL that `TARGETS_FILE` names (the agent's MCP
 sync writes it), never an address taken from the request; an unknown id gets 403. A
 target is https, verified against the system trust store, or plain http to a cluster
