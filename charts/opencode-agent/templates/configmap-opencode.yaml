@@ -97,3 +97,6 @@ data:
     {{- end }}
   backup-db.sh: |
 {{ .Files.Get "files/backup-db.sh" | indent 4 }}
+  # one OpenCode per workspace, handed over between the pods of a rollout
+  serve.sh: |
+{{ .Files.Get "files/serve.sh" | indent 4 }}

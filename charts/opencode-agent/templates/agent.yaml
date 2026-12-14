@@ -126,7 +126,8 @@ spec:
       securityContext:
         {{- include "opencode-agent.containerSecurityContext" . | nindent 8 }}
       extraContainers:
-      # One OpenCode per volume: a new pod waits for the lock until the old one stops
+      # One OpenCode per volume: a new pod asks the old one for the workspace lock
+      # (files/serve.sh), so it becomes Ready while the old pod still runs
       - name: opencode
         image: {{ include "opencode-agent.opencodeImage" . }}
         imagePullPolicy: IfNotPresent
@@ -135,8 +136,7 @@ spec:
         - -c
         - >-
           sh /etc/opencode-agent/init.sh && sh /etc/opencode-agent/mcp-headers.sh && cd "$REPO_DIR" &&
-          exec flock -x /workspace/.opencode.lock
-          sh -c 'sh /etc/opencode-agent/backup-db.sh && exec opencode serve --hostname 127.0.0.1 --port 4096'
+          exec sh /etc/opencode-agent/serve.sh opencode serve --hostname 127.0.0.1 --port 4096
         env:
         # The web UI opens projects from a picker rooted at HOME
         - name: HOME
@@ -184,8 +184,19 @@ spec:
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
-        # No probe: the new pod waits for the old pod's workspace lock, and kagent's
-        # Deployment rolls (no Recreate), so a probe on OpenCode would never pass
+        # Ready once OpenCode accepts connections: it listens on 127.0.0.1 only, so the
+        # probe runs inside the container; any HTTP answer, a 401 too, passes. serve.sh
+        # writes the file when the old pod never hands the workspace over
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - test -e /tmp/opencode-handover-unanswered || curl -s -o /dev/null --max-time 2 http://127.0.0.1:4096/
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 1
         volumeMounts:
         - name: workspace
           mountPath: /workspace

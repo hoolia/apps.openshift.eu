@@ -26,12 +26,20 @@ the file (a JSON object, id to URL, written by the agent's MCP sync) names for <
 the agent token. The proxy reads the file again when it changes and forwards to no other
 address: an unknown id gets 403. A target is https with the system trust store, or plain
 http to a Service of the cluster.
+
+A model call (/v1/...) the gateway refuses with 429 or 402 for a limit that does not clear
+within minutes (a budget, or a token or request limit that resets every LIMIT_FAIL_FAST_SECONDS
+or longer, such as a daily one) is answered with "x-should-retry: false": the client fails
+the call at once instead of retrying. For LIMIT_HOLD_SECONDS after that, or the gateway's
+Retry-After when longer, model calls are refused here with the gateway's answer and never
+reach it. Any other 429 passes unchanged, Retry-After included: the client backs off.
 """
 from __future__ import annotations
 
 import dataclasses
 import http.client
 import json
+import math
 import re
 import logging
 import os
@@ -52,6 +60,10 @@ ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 RENEW_MARGIN = 15
 UPSTREAM_TIMEOUT = 600
 CHUNK_SIZE = 8192
+MODEL_PREFIX = "/v1/"
+LIMIT_STATUSES = frozenset({402, 429})
+# an error answer is small; more is not read
+LIMIT_BODY_MAX = 65536
 HOP_BY_HOP = frozenset({
     "connection", "transfer-encoding", "keep-alive", "te", "trailer", "upgrade",
     "proxy-authenticate", "proxy-authorization", "proxy-connection",
@@ -89,6 +101,8 @@ class Settings:
     targets_file: str = ""
     mcp_upstream: str = ""
     mcp_token_file: str = ""
+    limit_fail_fast: int = 3600
+    limit_hold: int = 300
 
     def validate(self) -> None:
         missing = [
@@ -115,6 +129,8 @@ class Settings:
             targets_file=os.environ.get("TARGETS_FILE", "").strip(),
             mcp_upstream=os.environ.get("MCP_UPSTREAM", "").strip().rstrip("/"),
             mcp_token_file=os.environ.get("MCP_TOKEN_FILE", "").strip(),
+            limit_fail_fast=_env_int("LIMIT_FAIL_FAST_SECONDS", 3600),
+            limit_hold=_env_int("LIMIT_HOLD_SECONDS", 300),
         )
 
 
@@ -186,6 +202,101 @@ def agent_token_source(settings: Settings) -> AgentTokenSource:
     return AgentTokenSource(settings.agent_token_url, assertion)
 
 
+# Bifrost names the reset of a rate limit as "resets every 1d"; Go durations ("24h0m0s") parse too
+DURATION_UNITS = {"ns": 1e-9, "us": 1e-6, "\u00b5s": 1e-6, "ms": 1e-3, "s": 1, "m": 60, "h": 3600,
+                  "d": 86400, "w": 604800, "M": 2592000, "y": 31536000, "Y": 31536000}
+DURATION_PART = re.compile(r"(\d+(?:\.\d+)?)(ns|us|\u00b5s|ms|s|m|h|d|w|M|y|Y)")
+RESETS = re.compile(r"(?:token|request) limit exceeded[^)]*?resets every ([0-9A-Za-z.\u00b5]+)", re.I)
+# Bifrost's budget refusal; a free-text "quota exceeded" is left out, providers also use it
+# for per-minute limits
+BUDGET = re.compile(r"budget (?:exceeded|exhausted)", re.I)
+# error codes and types that name a spent budget or quota (OpenAI: insufficient_quota)
+BUDGET_CODES = frozenset({"insufficient_quota", "budget_exceeded"})
+DAILY = re.compile(r"\b(?:daily|per day)\b[^.]*\blimit\b|\blimit\b[^.]*\b(?:daily|per day)\b", re.I)
+
+
+def duration_seconds(text: str) -> float | None:
+    """Seconds of a duration such as 1d, 30m or 24h0m0s; None when it is not one."""
+    if not text or "".join(m.group(0) for m in DURATION_PART.finditer(text)) != text:
+        return None
+    return sum(float(n) * DURATION_UNITS[u] for n, u in DURATION_PART.findall(text))
+
+
+def retry_after_seconds(value: str | None) -> int | None:
+    try:
+        seconds = int((value or "").strip())
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
+
+
+def limit_message(body: bytes) -> str:
+    """The gateway's own words for a refusal, short and on one line."""
+    text = body.decode("utf-8", "replace")
+    try:
+        answer = json.loads(text)
+    except ValueError:
+        answer = None
+    if isinstance(answer, dict):
+        err = answer.get("error")
+        if isinstance(err, dict) and isinstance(err.get("message"), str):
+            text = err["message"]
+        elif isinstance(err, str):
+            text = err
+        elif isinstance(answer.get("message"), str):
+            text = answer["message"]
+    return " ".join(text.split())[:300]
+
+
+def error_codes(body: bytes) -> set[str]:
+    """The code and type of an OpenAI-style error body, lower case."""
+    try:
+        err = json.loads(body.decode("utf-8", "replace")).get("error")
+    except (ValueError, AttributeError):
+        return set()
+    if not isinstance(err, dict):
+        return set()
+    return {v.lower() for v in (err.get("code"), err.get("type")) if isinstance(v, str)}
+
+
+def hard_limit(status: int, retry_after: int | None, body: bytes, fail_fast: int) -> str | None:
+    """Why a refused model call will not succeed within minutes, or None for a short limit."""
+    message = limit_message(body)
+    if status == 402 or BUDGET.search(message) or DAILY.search(message) or error_codes(body) & BUDGET_CODES:
+        return message or f"HTTP {status}"
+    for reset in RESETS.findall(message):
+        seconds = duration_seconds(reset)
+        if seconds is not None and seconds >= fail_fast:
+            return message
+    if retry_after is not None and retry_after >= fail_fast:
+        return message or f"HTTP {status}, retry after {retry_after}s"
+    return None
+
+
+class GatewayLimit:
+    """A hard gateway limit, held for a while so that model calls stop reaching the gateway."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._until = 0.0
+        self._status = 429
+        self._body = b""
+
+    def hit(self, status: int, body: bytes, hold: int) -> None:
+        with self._lock:
+            self._until = time.monotonic() + hold
+            self._status = status
+            self._body = body
+
+    def refusal(self) -> tuple[int, bytes, int] | None:
+        """(status, body, seconds left) while the limit is held."""
+        with self._lock:
+            left = self._until - time.monotonic()
+            if left <= 0:
+                return None
+            return self._status, self._body, math.ceil(left)
+
+
 MCP_PATH = "/mcp"
 TARGET_PREFIX = "/_target/"
 TARGET_ID = re.compile(r"^[a-z0-9.-]{1,253}$")
@@ -237,6 +348,7 @@ class Handler(BaseHTTPRequestHandler):
     agent_token: AgentTokenSource | None
     targets: Targets | None
     mcp_tokens: TokenSource | None = None
+    limit: GatewayLimit
 
     def _mcp_path(self) -> bool:
         path = self.path.split("?", 1)[0]
@@ -307,6 +419,15 @@ class Handler(BaseHTTPRequestHandler):
             if query:
                 path += "?" + query
             source = self.agent_token
+        model_call = upstream.netloc == urllib.parse.urlsplit(self.settings.upstream).netloc and \
+            not self._mcp_path() and not self.path.startswith(TARGET_PREFIX) and \
+            self.path.startswith(MODEL_PREFIX)
+        held = self.limit.refusal() if model_call else None
+        if held:
+            status, payload, left = held
+            logging.warning("model call refused here: gateway limit held for %ds more", left)
+            self._limit_answer(status, [("Content-Type", "application/json"), ("Retry-After", str(left))], payload)
+            return
         try:
             token = source.token()
         except TokenError as err:
@@ -330,6 +451,9 @@ class Handler(BaseHTTPRequestHandler):
             conn.request(self.command, target_path, body=body or None, headers=headers)
             sock = conn.sock
             resp = conn.getresponse()
+            if model_call and resp.status in LIMIT_STATUSES:
+                self._refused(resp)
+                return
             if resp.getheader("Content-Type", "").startswith("text/event-stream"):
                 # an MCP or model stream may stay silent for long: keepalive, no read timeout
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
@@ -342,6 +466,41 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
         finally:
             conn.close()
+
+    def _refused(self, resp: http.client.HTTPResponse) -> None:
+        """A model call the gateway refused: fail fast on a hard limit, else pass it on."""
+        body = resp.read(LIMIT_BODY_MAX)
+        retry_after = retry_after_seconds(resp.getheader("Retry-After"))
+        reason = hard_limit(resp.status, retry_after, body, self.settings.limit_fail_fast)
+        headers = [(n, v) for n, v in resp.getheaders()
+                   if n.lower() not in HOP_BY_HOP | {"content-length", "x-should-retry"}]
+        if reason:
+            hold = max(self.settings.limit_hold, retry_after or 0)
+            self.limit.hit(resp.status, body, hold)
+            logging.warning("gateway limit reached, model calls fail at once for %ds: %s", hold, reason)
+            self._limit_answer(resp.status, headers, body)
+            return
+        logging.warning("gateway refused a model call with %d; the client backs off (Retry-After %s)",
+                        resp.status, "none" if retry_after is None else retry_after)
+        self._started = True
+        self.send_response(resp.status)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        self.close_connection = True
+
+    def _limit_answer(self, status: int, headers: list[tuple[str, str]], body: bytes) -> None:
+        """The refusal with x-should-retry: false, which OpenCode and the OpenAI SDKs obey."""
+        self._started = True
+        self.send_response(status)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.send_header("x-should-retry", "false")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _relay(self, resp: http.client.HTTPResponse) -> None:
         self._started = True
@@ -399,6 +558,7 @@ def build_server(settings: Settings, port: int | None = None) -> ThreadingHTTPSe
         "targets": Targets(settings.targets_file) if settings.targets_file else None,
         "mcp_tokens": TokenSource(dataclasses.replace(settings, token_file=settings.mcp_token_file))
         if settings.mcp_upstream else None,
+        "limit": GatewayLimit(),
     })
     server = ThreadingHTTPServer(("127.0.0.1", settings.port if port is None else port), handler)
     server.daemon_threads = True

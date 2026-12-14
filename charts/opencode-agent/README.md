@@ -103,7 +103,9 @@ The UI keeps the list of open projects in the browser, so it starts empty in a n
 - `serviceAccount.name` (default: empty): Empty: `<person.name>-agent`, created by kagent. Another name is created by the chart. Either way it is the OAuth client of the login, with its redirect pointing at the Route.
 - `networkPolicy.a2aNamespaces` (default: empty): More namespaces allowed to call A2A on 8080.
 
-OpenCode runs under an exclusive lock on the volume. A new pod starts while the old one still runs; its OpenCode waits for the lock and starts when the old pod stops.
+OpenCode runs under an exclusive lock on the volume, and the pod is Ready only once OpenCode accepts connections. A new pod starts while the old one still runs and asks it for the lock: the old pod stops its OpenCode and idles, not Ready, until the rollout removes it, and the new pod's OpenCode starts. Between the two, for the seconds OpenCode takes to start, no pod is Ready. A pod that handed the lock over and sees it free for 30 seconds, because the new pod is gone, restarts its OpenCode container and serves again. A holder that does not hand over within 60 seconds (a pod of chart 0.13, or a hung one) does not hold the rollout: the new pod then reports Ready while it waits, the rollout stops the holder, and the new pod is Ready again once its OpenCode listens.
+
+The token proxy fails a model call at once when the gateway refuses it for a limit that does not clear within minutes, such as a daily token limit or a budget, and sends no model call to the gateway for 5 minutes after that. Any other 429 reaches OpenCode, which retries it 10 times with a growing pause of 2 to 10 seconds, or the gateway's `Retry-After`.
 
 OpenCode 2.x converts the session store `opencode.db` in place on its first start, and OpenCode 1.x cannot read it afterwards. Before OpenCode starts, under the same lock, the chart copies `opencode.db` (with its `-wal` and `-shm` files) to `~/.home/backup/opencode.db.<UTC timestamp>` once: when a copy is already there it makes none. To go back to 1.x, stop the agent, put the copy back in `~/.home/.local/share/opencode/`, and install a 0.2 release of the chart.
 
