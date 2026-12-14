@@ -478,8 +478,8 @@ fails "mobile app needs a host" "sso.mobileApp.hostname is required" "${SSO[@]}"
 fails "mobile app host is its own" "must differ from route.hostname" "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=cw.example.com
 fails "mobile app needs the gate" "sso.mobileApp.enabled needs sso.enabled" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com
 check "no SSO button by default" '"SSO_URL" not in env("chatwoot-gate", "mobile-gate") and "UPSTREAM_HOST_HEADER" not in env("chatwoot-gate", "mobile-gate") and "MOBILE_SSO" not in env("chatwoot-gate", "login-bridge")'
-OUT=$(render "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=support.app.chatwoot.com.example.org --set sso.mobileApp.ssoButton=true)
-check "SSO button to the bridge" 'env("chatwoot-gate", "mobile-gate")["SSO_URL"] == "https://cw.example.com/app/login/mobile?target=app" and env("chatwoot-gate", "mobile-gate")["UPSTREAM_HOST_HEADER"] == "cw.example.com" and env("chatwoot-gate", "login-bridge")["MOBILE_SSO"] == "1" and obj("Route", "chatwoot-mobile")["spec"]["host"] == "support.app.chatwoot.com.example.org"'
+OUT=$(render "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.chatwoot.com.cw.apps.example.org --set sso.mobileApp.ssoButton=true)
+check "SSO button to the bridge" 'env("chatwoot-gate", "mobile-gate")["SSO_URL"] == "https://cw.example.com/app/login/mobile?target=app" and env("chatwoot-gate", "mobile-gate")["UPSTREAM_HOST_HEADER"] == "cw.example.com" and env("chatwoot-gate", "login-bridge")["MOBILE_SSO"] == "1" and obj("Route", "chatwoot-mobile")["spec"]["host"] == "app.chatwoot.com.cw.apps.example.org"'
 fails "SSO button needs the app's host name" "contains app.chatwoot.com" "${SSO[@]}" --set sso.mobileApp.enabled=true --set sso.mobileApp.hostname=app.example.com --set sso.mobileApp.ssoButton=true
 
 [ $fail = 0 ] && echo "PASS charts/chatwoot render" || exit 1

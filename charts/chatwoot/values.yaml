@@ -197,7 +197,7 @@ sso:
     routeAnnotations: {}
     # On: the app's own "Login via SSO" button works. The app shows it only when the host
     # name contains app.chatwoot.com, so hostname must (for example
-    # support.app.chatwoot.com.example.org). The button opens single sign-on in the app and
+    # app.chatwoot.com.cw.apps.example.org). The button opens single sign-on in the app and
     # returns the one-time token to it; no page, no link. Chatwoot sees route.hostname as
     # the host. The deep link of /app/login/mobile keeps working.
     ssoButton: false

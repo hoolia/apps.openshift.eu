@@ -341,7 +341,7 @@ class MobileGateTest(unittest.TestCase):
     def test_upstream_host_header_replaces_the_clients(self):
         with unittest.mock.patch.object(gate, "UPSTREAM_HOST_HEADER", "cw.example.com"):
             status, _, data = self.call("GET", "/api/v1/profile", SESSION + [
-                ("X-Forwarded-Host", "support.app.chatwoot.com.example.org")])
+                ("X-Forwarded-Host", "app.chatwoot.com.cw.apps.example.org")])
         self.assertEqual(status, 200)
         seen = json.loads(data)["headers"]
         self.assertEqual((seen["host"], seen["x-forwarded-host"]), ("cw.example.com", "cw.example.com"))

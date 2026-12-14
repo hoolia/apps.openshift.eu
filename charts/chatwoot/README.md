@@ -181,7 +181,7 @@ that registers `chatwootapp://` could receive the token instead.
 The app shows its "Login via SSO" button only when the installation URL contains
 `app.chatwoot.com` (the app's `LoginScreen`, a check on the stored `https://<host>/`). With
 `sso.mobileApp.ssoButton` and a `sso.mobileApp.hostname` that contains it, for example
-`support.app.chatwoot.com.example.org`, the button logs staff in without a page or a link:
+`app.chatwoot.com.cw.apps.example.org`, the button logs staff in without a page or a link:
 
 ```mermaid
 sequenceDiagram
@@ -200,8 +200,9 @@ sequenceDiagram
 - The app takes `chatwootapp://sso/callback` only inside the login it started, so the
   redirect skips the confirmation page of `/app/login/mobile`.
 - The proxy sends Chatwoot `route.hostname` as `Host` and `X-Forwarded-Host`.
-- The host needs its own DNS record and certificate (a wildcard of one level does not cover
-  it), set through `sso.mobileApp.routeAnnotations`.
+- A DNS wildcard such as `*.apps.example.org` resolves the host, but a wildcard certificate
+  covers one label only: the Route needs its own certificate, for example cert-manager
+  annotations in `sso.mobileApp.routeAnnotations`.
 - The deep link of `/app/login/mobile` keeps working, for an app version without the
   button.
 - The custom URL scheme risk stays as above.
