@@ -78,6 +78,23 @@ tests:
       exp_annotations:
         summary: Odoo events keep failing in the Chatwoot bridge
         description: More than two Odoo event deliveries failed in 4 hours, from one event or several; they wait in the Odoo outbox, which retries up to 8 times over about 4 hours. The bridge log names the error.
+# webhooks that fail on every request alert; one reply retried and lost does not
+- interval: 1m
+  input_series:
+  - series: 'chatwoot_odoo_bridge_webhooks_total{namespace="test",result="error"}'
+    values: '0x10 57x60'
+  - series: 'chatwoot_odoo_bridge_webhooks_total{namespace="test",result="error",pod="one"}'
+    values: '0x10 1 2x30 3x120 4x10'
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ChatwootOdooBridgeWebhooksFailing
+    exp_alerts:
+    - exp_labels: {severity: warning, namespace: test, result: error}
+      exp_annotations:
+        summary: Chatwoot webhooks keep failing in the Odoo bridge
+        description: More than five webhook attempts failed in 30 minutes; staff replies, resolved conversations and website chats may not reach Odoo. The bridge log names the error class and HTTP status.
+  - eval_time: 60m
+    alertname: ChatwootOdooBridgeWebhooksFailing
 # a healthy bridge alerts on nothing
 - interval: 1m
   input_series:
@@ -87,9 +104,12 @@ tests:
     values: '0x30 1x270'
   - series: 'chatwoot_odoo_bridge_webhooks_total{namespace="test",result="given_up"}'
     values: '0x300'
+  - series: 'chatwoot_odoo_bridge_webhooks_total{namespace="test",result="error"}'
+    values: '0x30 1x270'
   alert_rule_test:
   - {eval_time: 280m, alertname: ChatwootOdooBridgeDown}
   - {eval_time: 280m, alertname: ChatwootOdooBridgeReplyLost}
   - {eval_time: 280m, alertname: ChatwootOdooBridgeEventsFailing}
+  - {eval_time: 280m, alertname: ChatwootOdooBridgeWebhooksFailing}
 EOF
 if (cd "$T" && promtool test rules test.yaml); then echo "PASS charts/chatwoot alerts"; else echo "FAIL charts/chatwoot alerts"; exit 1; fi

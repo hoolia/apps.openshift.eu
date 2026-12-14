@@ -56,5 +56,14 @@ spec:
       annotations:
         summary: Odoo events keep failing in the Chatwoot bridge
         description: More than two Odoo event deliveries failed in 4 hours, from one event or several; they wait in the Odoo outbox, which retries up to 8 times over about 4 hours. The bridge log names the error.
+    - alert: ChatwootOdooBridgeWebhooksFailing
+      # one reply that fails is retried 5 times in 40 minutes (ReplyLost covers it); more
+      # errors than that in 30 minutes means a webhook path that fails every request
+      expr: increase(chatwoot_odoo_bridge_webhooks_total{namespace="{{ $ns }}",result="error"}[30m]) > 5
+      labels:
+        severity: warning
+      annotations:
+        summary: Chatwoot webhooks keep failing in the Odoo bridge
+        description: More than five webhook attempts failed in 30 minutes; staff replies, resolved conversations and website chats may not reach Odoo. The bridge log names the error class and HTTP status.
 {{- end }}
 {{- end }}

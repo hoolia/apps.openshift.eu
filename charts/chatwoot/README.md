@@ -637,8 +637,8 @@ flowchart LR
   the event port (Route path `/odoo/events`); a platform policy may open more, so both check
   the signature of every request. `/metrics` on port 8080 counts events, webhooks,
   failures and retries waiting; with `monitoring.enabled` the scraping namespaces may reach
-  it, and `monitoring.alerts` adds ChatwootOdooBridgeDown, ChatwootOdooBridgeReplyLost and
-  ChatwootOdooBridgeEventsFailing.
+  it, and `monitoring.alerts` adds ChatwootOdooBridgeDown, ChatwootOdooBridgeReplyLost,
+  ChatwootOdooBridgeWebhooksFailing and ChatwootOdooBridgeEventsFailing.
 
 #### Website chat
 

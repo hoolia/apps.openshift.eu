@@ -231,6 +231,9 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if not m or int(m.group(1)) not in cw["conversations"]:
             return self._json(404, {})
         conv, rest = cw["conversations"][int(m.group(1))], m.group(2) or ""
+        if conv["inbox_id"] not in (SUPPORT, SALES, WEBSITE):
+            # as Chatwoot (Pundit): an agent sees the conversations of its own inboxes only
+            return self._json(401, {"error": "You are not authorized to do this action"})
         if method == "GET" and rest == "":
             return self._json(200, self._conv(conv))
         if method == "GET" and rest == "/messages":
@@ -777,7 +780,8 @@ class BridgeTest(unittest.TestCase):
         source = ("id-" + hashlib.sha256(identifier.encode()).hexdigest()[:32] + "-session"
                   if isinstance(identifier, str) else "anonymous-session")
         return {"event": "message_created", "id": mid, "message_type": "incoming", "private": False,
-                "content": content, "conversation": {"id": cid, "contact_inbox": {"source_id": source}},
+                "content": content, "conversation": {"id": cid, "inbox_id": self.conversations()[cid]["inbox_id"],
+                                                     "contact_inbox": {"source_id": source}},
                 "sender": {"id": contact, "type": "contact"}}
 
     def hook(self, payload):
@@ -842,6 +846,40 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(self.hook(first), "done")
         (ticket,) = self.tickets().values()
         self.assertEqual(self.state["odoo"]["res.partner"][ticket["partner_id"][0]]["email"], "new@example.org")
+
+    def test_website_hook_of_another_inbox_is_ignored_without_a_lookup(self):
+        # the account webhook also carries inboxes the bridge user is no member of: Chatwoot
+        # answers 401 for those conversations, which failed every such webhook
+        self.website()
+        cid, first = self.chat_start()
+        self.conversations()[cid]["inbox_id"] = 7
+        first["conversation"]["inbox_id"] = 7
+        self.assertEqual(self.hook(first), "ignored")
+        self.assertEqual(self.hook({"event": "conversation_updated", "id": cid, "inbox_id": 7}), "ignored")
+        self.assertEqual(self.hook({"event": "conversation_status_changed", "id": cid, "inbox_id": 7,
+                                    "status": "resolved"}), "ignored")
+        self.assertEqual(self.state["chatwoot_calls"], [])
+        self.assertEqual(self.tickets(), {})
+
+    def test_website_hook_without_an_inbox_is_still_checked_against_the_api(self):
+        self.website()
+        cid, first = self.chat_start(verified="ada@example.org")
+        del first["conversation"]["inbox_id"]
+        self.assertEqual(self.hook(first), "done")
+        self.assertEqual(len(self.tickets()), 1)
+        # and a conversation the bridge cannot read stays an error, retried and alerted on
+        self.conversations()[cid]["inbox_id"] = 7
+        with self.assertRaises(odoo_bridge.HttpError):
+            self.hook({"event": "conversation_updated", "id": cid})
+
+    def test_webhook_errors_are_counted_for_the_alert(self):
+        self.website()
+        cid, first = self.chat_start()
+        self.conversations()[cid]["inbox_id"] = 7
+        del first["conversation"]["inbox_id"]
+        result = self.bridge._guarded("webhooks", self.bridge.handle_webhook, {**first, "bridge_path": "website"})
+        self.assertIsInstance(result, odoo_bridge.HttpError)
+        self.assertIn('chatwoot_odoo_bridge_webhooks_total{result="error"} 1', self.bridge.metrics.render())
 
     def test_website_ticket_event_opens_no_support_conversation(self):
         self.website()

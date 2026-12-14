@@ -563,7 +563,7 @@ class Bridge:
         self._sales_waiting = set()
         # one lock for the per-address limit: a striped lock nested in another can deadlock
         self._email_lock = threading.Lock()
-        for name, result in (("webhooks", "given_up"), ("events", "error")):
+        for name, result in (("webhooks", "given_up"), ("webhooks", "error"), ("events", "error")):
             self.metrics.seed(name, result=result)
 
     def lock(self, ref):
@@ -910,6 +910,14 @@ class Bridge:
         event = payload.get("event")
         cid = (payload.get("conversation") or {}).get("id") if event == "message_created" else payload.get("id")
         if not isinstance(cid, int) or isinstance(cid, bool):
+            return "ignored"
+        # The account webhook carries every inbox. The bridge user is a member of its own
+        # inboxes only, and Chatwoot answers 401 for a conversation of any other: the signed
+        # webhook names the inbox, so another inbox's conversation is never looked up.
+        inbox = (payload.get("conversation") or {}).get("inbox_id") if event == "message_created" \
+            else payload.get("inbox_id")
+        if isinstance(inbox, int) and not isinstance(inbox, bool) \
+                and not self._in_inbox({"inbox_id": inbox}, self.cfg.website_inbox):
             return "ignored"
         conv = self.chatwoot.conversation(cid)
         if not self._website_conv(conv):
