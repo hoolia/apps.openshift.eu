@@ -858,7 +858,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(self.hook({"event": "conversation_updated", "id": cid, "inbox_id": 7}), "ignored")
         self.assertEqual(self.hook({"event": "conversation_status_changed", "id": cid, "inbox_id": 7,
                                     "status": "resolved"}), "ignored")
-        self.assertEqual(self.state["chatwoot_calls"], [])
+        # the inbox list maps names to ids; no conversation of that inbox is looked up
+        self.assertEqual([c for c in self.state["chatwoot_calls"] if c[1] != "/inboxes"], [])
         self.assertEqual(self.tickets(), {})
 
     def test_website_hook_without_an_inbox_is_still_checked_against_the_api(self):
