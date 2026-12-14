@@ -677,7 +677,11 @@ class GatewayLimitTest(ProxyCase):
         self.assertIsNone(tp.hard_limit(429, None, MINUTE, 3600))
         self.assertIsNone(tp.hard_limit(429, 30, b"", 3600))
         self.assertTrue(tp.hard_limit(429, None, b'{"message":"daily token limit reached"}', 3600))
-        self.assertTrue(tp.hard_limit(429, None, b'{"error":{"code":"insufficient_quota","message":"quota exceeded"}}', 3600))
+        self.assertTrue(tp.hard_limit(429, None, b'{"error":{"code":"insufficient_quota","type":"insufficient_quota",'
+                                                 b'"message":"You exceeded your current quota"}}', 3600))
+        # a provider's per-minute quota stays retryable
+        self.assertIsNone(tp.hard_limit(429, None, b'{"error":{"code":429,"message":"Quota exceeded for metric: '
+                                                   b'generate_content_free_tier_requests, limit: 15"}}', 3600))
         # an hour-long reset is hard at the default threshold
         hourly = DAILY.replace(b"1d", b"1h")
         self.assertTrue(tp.hard_limit(429, None, hourly, 3600))

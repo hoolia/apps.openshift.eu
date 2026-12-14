@@ -207,7 +207,11 @@ DURATION_UNITS = {"ns": 1e-9, "us": 1e-6, "\u00b5s": 1e-6, "ms": 1e-3, "s": 1, "
                   "d": 86400, "w": 604800, "M": 2592000, "y": 31536000, "Y": 31536000}
 DURATION_PART = re.compile(r"(\d+(?:\.\d+)?)(ns|us|\u00b5s|ms|s|m|h|d|w|M|y|Y)")
 RESETS = re.compile(r"(?:token|request) limit exceeded[^)]*?resets every ([0-9A-Za-z.\u00b5]+)", re.I)
-BUDGET = re.compile(r"budget (?:exceeded|exhausted)|insufficient_quota|quota exceeded", re.I)
+# Bifrost's budget refusal; a free-text "quota exceeded" is left out, providers also use it
+# for per-minute limits
+BUDGET = re.compile(r"budget (?:exceeded|exhausted)", re.I)
+# error codes and types that name a spent budget or quota (OpenAI: insufficient_quota)
+BUDGET_CODES = frozenset({"insufficient_quota", "budget_exceeded"})
 DAILY = re.compile(r"\b(?:daily|per day)\b[^.]*\blimit\b|\blimit\b[^.]*\b(?:daily|per day)\b", re.I)
 
 
@@ -244,10 +248,21 @@ def limit_message(body: bytes) -> str:
     return " ".join(text.split())[:300]
 
 
+def error_codes(body: bytes) -> set[str]:
+    """The code and type of an OpenAI-style error body, lower case."""
+    try:
+        err = json.loads(body.decode("utf-8", "replace")).get("error")
+    except (ValueError, AttributeError):
+        return set()
+    if not isinstance(err, dict):
+        return set()
+    return {v.lower() for v in (err.get("code"), err.get("type")) if isinstance(v, str)}
+
+
 def hard_limit(status: int, retry_after: int | None, body: bytes, fail_fast: int) -> str | None:
     """Why a refused model call will not succeed within minutes, or None for a short limit."""
     message = limit_message(body)
-    if status == 402 or BUDGET.search(message) or DAILY.search(message):
+    if status == 402 or BUDGET.search(message) or DAILY.search(message) or error_codes(body) & BUDGET_CODES:
         return message or f"HTTP {status}"
     for reset in RESETS.findall(message):
         seconds = duration_seconds(reset)
