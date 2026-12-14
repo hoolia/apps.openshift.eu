@@ -609,5 +609,8 @@ skip-auth-route rules (METHOD=regex). Everything else needs a login.
 {{- if eq $h .Values.route.hostname -}}
 {{- fail "sso.mobileApp.hostname must differ from route.hostname" -}}
 {{- end -}}
+{{- if and .Values.sso.mobileApp.ssoButton (not (contains "app.chatwoot.com" $h)) -}}
+{{- fail "sso.mobileApp.ssoButton needs a hostname that contains app.chatwoot.com: the app shows its SSO button only then" -}}
+{{- end -}}
 {{- $h -}}
 {{- end }}

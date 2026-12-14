@@ -321,6 +321,31 @@ class MobileGateTest(unittest.TestCase):
         self.assertEqual(self.call("GET", "/cable")[0], 400)
         self.assertEqual(FakeChatwoot.seen, [])
 
+    # --- the app's own SSO button (sso.mobileApp.ssoButton)
+
+    def test_sso_button_is_404_when_off(self):
+        with unittest.mock.patch.object(gate, "SSO_URL", ""):
+            self.assertEqual(self.call("GET", "/app/login/sso?target=mobile")[0], 404)
+
+    def test_sso_button_redirects_to_the_bridge(self):
+        url = "https://cw.example.com/app/login/mobile?target=app"
+        with unittest.mock.patch.object(gate, "SSO_URL", url):
+            status, resp, _ = self.call("GET", "/app/login/sso?target=mobile")
+            self.assertEqual(status, 302)
+            self.assertEqual(resp.getheader("Location"), url)
+            for path in ("/app/login/sso", "/app/login/sso?target=web", "/app/login/sso?target=mobile&x=1"):
+                self.assertEqual(self.call("GET", path)[0], 404, path)
+            self.assertEqual(self.call("POST", "/app/login/sso?target=mobile", body=b"")[0], 404)
+        self.assertEqual(FakeChatwoot.seen, [])
+
+    def test_upstream_host_header_replaces_the_clients(self):
+        with unittest.mock.patch.object(gate, "UPSTREAM_HOST_HEADER", "cw.example.com"):
+            status, _, data = self.call("GET", "/api/v1/profile", SESSION + [
+                ("X-Forwarded-Host", "support.app.chatwoot.com.example.org")])
+        self.assertEqual(status, 200)
+        seen = json.loads(data)["headers"]
+        self.assertEqual((seen["host"], seen["x-forwarded-host"]), ("cw.example.com", "cw.example.com"))
+
 
 if __name__ == "__main__":
     unittest.main()

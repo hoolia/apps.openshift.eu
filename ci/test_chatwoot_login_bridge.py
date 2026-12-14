@@ -330,12 +330,38 @@ class BridgeTest(unittest.TestCase):
 
     # --- the mobile app's login: the one-time token as a deep link to the app
 
-    def mobile(self, headers, path="/app/login/mobile?ready=1"):
+    def mobile(self, headers, path="/app/login/mobile?ready=1", **env):
         self.httpd.shutdown()
         self.httpd.server_close()
-        self.httpd = bridge.server(self.config(MOBILE_HOST="App.Example.com"))
+        self.httpd = bridge.server(self.config(MOBILE_HOST="App.Example.com", **env))
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         return self.get(path, headers)
+
+    def test_mobile_sso_button_redirects_the_token_to_the_apps_session(self):
+        status, headers, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
+                                             ("X-Forwarded-Groups", "acme-chatwoot")],
+                                            "/app/login/mobile?target=app", MOBILE_SSO="1")
+        self.assertEqual(status, 302)
+        self.assertEqual(headers["Location"],
+                         "chatwootapp://sso/callback?email=ann%40example.com&sso_auth_token=" + SSO_TOKEN)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertNotIn(SSO_TOKEN, body)
+        self.assertNotIn(SSO_TOKEN, self.log.getvalue())
+
+    def test_mobile_sso_button_checks_the_identity(self):
+        status, headers, _ = self.mobile([("X-Forwarded-Email", "ann@example.com"), ("X-Forwarded-Groups", "other")],
+                                         "/app/login/mobile?target=app", MOBILE_SSO="1")
+        self.assertEqual(status, 403)
+        self.assertNotIn("Location", headers)
+        self.assertEqual(self.platform_calls(), [])
+
+    def test_mobile_target_app_without_sso_button_mints_nothing(self):
+        status, _, body = self.mobile([("X-Forwarded-Email", "ann@example.com"),
+                                       ("X-Forwarded-Groups", "acme-chatwoot")], "/app/login/mobile?target=app")
+        self.assertEqual(status, 200)
+        self.assertNotIn("chatwootapp", body)
+        self.assertEqual(self.platform_calls(), [])
 
     def test_mobile_first_step_mints_no_token(self):
         for path in ("/app/login/mobile", "/app/login/mobile?ready=0", "/app/login/mobile?ready=1&ready=1"):

@@ -16,6 +16,12 @@ Chatwoot, which checks the session itself:
 - GET /cable as a WebSocket, the live updates, which Chatwoot authenticates per
   subscription. Bytes pass both ways only after Chatwoot switched protocols.
 
+With SSO_URL set, GET /app/login/sso?target=mobile, the app's own "Login via SSO" button,
+is a redirect to SSO_URL: the login bridge behind single sign-on, which sends the app its
+one-time token. The app shows that button only for a host name that contains
+app.chatwoot.com. With UPSTREAM_HOST_HEADER set, Chatwoot sees that host name instead of
+the client's.
+
 Everything else, the dashboard included, is 404. Only listed headers reach Chatwoot:
 never Authorization, api_access_token, cookies or user headers. A request target that is
 not one plain path (encoded dots or slashes, double slashes, dot segments, absolute form)
@@ -27,6 +33,8 @@ Standard library only. Configuration from the environment:
   MAX_CONNECTIONS               open client connections at most, default 1000
   MAX_TUNNELS_PER_CLIENT        open live-update connections of one client address
                                 (the router's last X-Forwarded-For hop), default 20
+  SSO_URL                       https URL of the bridge's app login; empty: no SSO button
+  UPSTREAM_HOST_HEADER          Host and X-Forwarded-Host sent to Chatwoot; empty: the client's
 """
 from __future__ import annotations
 
@@ -49,6 +57,8 @@ LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8085"))
 MAX_CONNECTIONS = int(os.environ.get("MAX_CONNECTIONS", "1000"))
 MAX_TUNNELS_PER_CLIENT = int(os.environ.get("MAX_TUNNELS_PER_CLIENT", "20"))
 TIMEOUT = float(os.environ.get("UPSTREAM_TIMEOUT", "120"))
+SSO_URL = os.environ.get("SSO_URL", "").strip()
+UPSTREAM_HOST_HEADER = os.environ.get("UPSTREAM_HOST_HEADER", "").strip()
 CLIENT_TIMEOUT = 60
 # an idle live-update connection is closed after this; the app reconnects
 TUNNEL_IDLE = 600
@@ -169,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._answer(200, "ok")
             if path == "/api" and method in ("GET", "HEAD"):
                 return self._forward(path, query)
+            if path == "/app/login/sso" and method == "GET" and SSO_URL and query == "target=mobile":
+                return self._redirect(SSO_URL)
             if path == "/auth/sign_in" and method == "POST":
                 return self._sign_in(query)
             if path == "/cable" and method == "GET":
@@ -196,9 +208,23 @@ class Handler(BaseHTTPRequestHandler):
         if lengths and not lengths[0].strip().isdigit():
             raise Refused(400, "bad length")
 
+    def _redirect(self, location: str) -> None:
+        if self.headers.get("Content-Length", "0").strip() not in ("", "0") or self.headers.get("Transfer-Encoding"):
+            raise Refused(400, "no body")
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+
     def _headers(self, extra: tuple[str, ...] = ()) -> list[tuple[str, str]]:
         allowed = PASS | set(extra)
-        return [(k, v) for k, v in self.headers.items() if k.lower() in allowed]
+        headers = [(k, v) for k, v in self.headers.items() if k.lower() in allowed]
+        if UPSTREAM_HOST_HEADER:
+            headers = [(k, v) for k, v in headers if k.lower() not in ("host", "x-forwarded-host")]
+            headers += [("Host", UPSTREAM_HOST_HEADER), ("X-Forwarded-Host", UPSTREAM_HOST_HEADER)]
+        return headers
 
     def _body(self) -> tuple[bytes | None, int]:
         """(chunked body, 0) or (None, length to stream); checked before anything is read."""

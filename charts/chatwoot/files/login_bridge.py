@@ -19,6 +19,8 @@ Standard library only. Configuration from the environment:
   PLATFORM_TOKEN_FILE  file with the Platform App access token
   MOBILE_HOST          host of the mobile apps' Route; set: GET /app/login/mobile hands
                        the one-time login token to the Chatwoot app on this device
+  MOBILE_SSO           "1": GET /app/login/mobile?target=app redirects to the callback of
+                       the app's own SSO button; the app opens it in its login session
 
 Never a login for an address under the reserved domain .invalid or in RESERVED_EMAILS,
 and never for a super admin: Chatwoot refuses those (chart_initializer.rb) and the bridge
@@ -45,6 +47,9 @@ TOKEN = re.compile(r"^[0-9a-f]{64}$")
 HOST = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
 # the deep link the Chatwoot mobile apps complete a single sign-on login with
 APP_LINK = "chatwootapp://auth/saml?"
+# the redirect the app's "Login via SSO" session waits for; the app takes it only inside
+# that session, so no other page can hand the app a token this way
+APP_SSO_CALLBACK = "chatwootapp://sso/callback?"
 MOBILE_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -108,6 +113,7 @@ class Config:
         self.mobile_host = env.get("MOBILE_HOST", "").strip().lower()
         if self.mobile_host and not HOST.match(self.mobile_host):
             raise ValueError("MOBILE_HOST must be a host name")
+        self.mobile_sso = bool(self.mobile_host) and env.get("MOBILE_SSO", "") == "1"
 
     def token(self):
         # read on every call, so a rotated Secret needs no restart
@@ -275,7 +281,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Denied as e:
             LOG.warning("app login refused: %s", e)
             return self._plain(403, "Access denied.")
-        if query.get("ready") != ["1"]:
+        sso = self.cfg.mobile_sso and query.get("target") == ["app"]
+        if not sso and query.get("ready") != ["1"]:
             return self._mobile_page(MOBILE_STEP1 % {"host": host})
         try:
             link = login_link(self.cfg, email, name, role)
@@ -286,7 +293,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             LOG.error("app login of %s failed: %s", email, e)
             return self._plain(502, "Chatwoot is not reachable. Try again in a minute.")
         # check_link proved the query: exactly this email and a token
-        app_link = APP_LINK + urllib.parse.urlsplit(link).query
+        token_query = urllib.parse.urlsplit(link).query
+        if sso:
+            LOG.info("app login of %s via the app's SSO button", email)
+            self.send_response(302)
+            self.send_header("Location", APP_SSO_CALLBACK + token_query)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+        app_link = APP_LINK + token_query
         LOG.info("app login of %s", email)
         return self._mobile_page(MOBILE_STEP2 % {"host": host, "link": html.escape(app_link, quote=True)})
 
