@@ -52,6 +52,25 @@ podLabels: {}
 # further Matomo settings as environment variables
 extraEnv: []
 
+discovery:
+  # find the web sites of this project, give each host a Matomo site and publish its
+  # tracking settings in ConfigMap matomo-site-<route> for the site to read
+  enabled: true
+  # label selector of the Routes whose hosts are tracked
+  routeSelector: app.kubernetes.io/name=wordpress
+  # seconds between two discovery passes
+  interval: 300
+  # tracker URL written to the ConfigMaps; empty: https:// and the host of Route matomo
+  trackerUrl: ""
+  # CPU and memory of the discovery container
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
 persistence:
   # size of the volume with config/config.ini.php; the code is copied from the image
   size: 2Gi

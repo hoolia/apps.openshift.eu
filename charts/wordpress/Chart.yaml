@@ -1,0 +1,25 @@
+apiVersion: v2
+name: wordpress
+description: WordPress web site with a MariaDB database, tracked by a Matomo of the same project when one is there
+type: application
+version: 0.1.0
+appVersion: "6.9.1"
+home: https://apps.openshift.eu
+icon: https://s.w.org/style/images/about/WordPress-logotype-wmark.png
+keywords:
+- cms
+- website
+- blog
+- marketing
+sources:
+- https://github.com/WordPress/WordPress
+- https://github.com/docker-library/wordpress
+- https://github.com/hoolia/apps.openshift.eu
+maintainers:
+- name: GRN.CLOUD B.V.
+  url: https://apps.openshift.eu
+annotations:
+  charts.openshift.io/name: wordpress
+  charts.openshift.io/provider: GRN.CLOUD B.V.
+  apps.openshift.eu/category: marketing
+  apps.openshift.eu/vendor: WordPress Foundation

@@ -26,6 +26,8 @@ jobs:
       run: ci/test-guacamole.sh
     - name: Test matomo chart
       run: ci/test-matomo.sh
+    - name: Test wordpress chart
+      run: ci/test-wordpress.sh
     - name: Test metabase chart
       run: ci/test-metabase.sh
     - name: Test metabase workload bridge
