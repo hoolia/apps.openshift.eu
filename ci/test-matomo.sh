@@ -37,7 +37,9 @@ check default "ctr('nginx')['image'] == 'docker.io/nginxinc/nginx-unprivileged:1
 check default "obj('MariaDB')['spec']['image'] == 'docker.io/mariadb:11.4.10'"
 check default "all(c['securityContext']['runAsNonRoot'] and c['securityContext']['capabilities']['drop'] == ['ALL'] for c in pod()['containers'])"
 # the code copy keeps an installed config and rebuilds matomo.js
-check default "'[ -e matomo.php ] || cp -R /usr/src/matomo/. /var/www/html/' in ctr('matomo')['command'][2]"
+check default "'[ -e tmp/.code-copied ] || { cp -R /usr/src/matomo/. /var/www/html/ && mkdir -p tmp && touch tmp/.code-copied; }' in ctr('matomo')['command'][2]"
+# a slow first copy is not killed by the liveness probe
+check default "ctr('matomo')['startupProbe']['failureThreshold'] * ctr('matomo')['startupProbe']['periodSeconds'] >= 600 and 'initialDelaySeconds' not in ctr('matomo')['livenessProbe']"
 check default "'custom-matomo-js:update' in ctr('matomo')['command'][2]"
 check default "ref('matomo', 'MATOMO_DATABASE_PASSWORD') == [{'name': 'matomo-db', 'key': 'password'}]"
 check default "obj('Secret', 'matomo-db')['type'] == 'Opaque' and set(obj('Secret', 'matomo-db')['data']) == {'password', 'root-password'}"
@@ -66,7 +68,8 @@ check podLabels "obj('Deployment')['spec']['template']['metadata']['labels'] == 
 OUT=$(render)
 check plugins "obj('PersistentVolumeClaim', 'matomo-plugins')['spec']['resources']['requests']['storage'] == '1Gi'"
 check plugins "all({'name': 'plugins', 'mountPath': '/var/www/html/plugins'}.items() <= m.items() for c in obj('Deployment')['spec']['template']['spec']['containers'] for m in c['volumeMounts'] if m['name'] == 'plugins')"
-check plugins "sum(m['name'] == 'plugins' for c in obj('Deployment')['spec']['template']['spec']['containers'] for m in c['volumeMounts']) == 2"
+check plugins "sum(m['name'] == 'plugins' for c in obj('Deployment')['spec']['template']['spec']['containers'] for m in c['volumeMounts']) == 3"
+check plugins "all(m.get('readOnly') for m in ctr('discovery')['volumeMounts'] if m['name'] in ('config', 'plugins'))"
 
 # a change of the nginx configuration restarts the pod
 A=$(render | grep 'checksum/nginx:')
@@ -74,5 +77,22 @@ B=$(render --set 'nginx.realIpFrom={192.0.2.0/24}' | grep 'checksum/nginx:')
 [ -n "$A" ] && [ "$A" != "$B" ] || { echo "FAIL checksum: nginx config change keeps the pod template"; fail=1; }
 OUT=$(render --set 'nginx.realIpFrom={192.0.2.0/24}')
 check nginx "'set_real_ip_from 192.0.2.0/24;' in obj('ConfigMap', 'matomo-nginx')['data']['default.conf']"
+
+# discovery: own ServiceAccount and Role in the release namespace, token only in its container
+OUT=$(render)
+check discovery "pod()['serviceAccountName'] == 'matomo-discovery' and pod()['automountServiceAccountToken'] is False"
+check discovery "obj('Role', 'matomo-discovery')['rules'] == [{'apiGroups': ['route.openshift.io'], 'resources': ['routes'], 'verbs': ['get', 'list']}, {'apiGroups': [''], 'resources': ['configmaps'], 'verbs': ['get', 'create', 'update']}]"
+check discovery "obj('RoleBinding', 'matomo-discovery')['subjects'] == [{'kind': 'ServiceAccount', 'name': 'matomo-discovery'}] and 'namespace' not in obj('RoleBinding')['metadata']"
+check discovery "obj('ServiceAccount', 'matomo-discovery')['automountServiceAccountToken'] is False"
+check discovery "[c['name'] for c in pod()['containers'] if any(m['name'] == 'discovery-token' for m in c['volumeMounts'])] == ['discovery']"
+check discovery "{e['name']: e['value'] for e in ctr('discovery')['env']}['ROUTE_SELECTOR'] == 'app.kubernetes.io/name=wordpress'"
+check discovery "ctr('discovery')['image'] == ctr('matomo')['image'] and ctr('discovery')['securityContext']['runAsNonRoot']"
+check discovery "'[ -e /var/www/html/tmp/.code-copied ] && php /opt/discovery/discover.php' in ctr('discovery')['command'][2] and 'sleep 300' in ctr('discovery')['command'][2]"
+check discovery "'getSitesIdFromSiteUrl' in obj('ConfigMap', 'matomo-discovery')['data']['discover.php']"
+OUT=$(render --set discovery.enabled=false)
+check discoveryOff "not objs('ServiceAccount') and not objs('Role') and not ctr('discovery') and 'serviceAccountName' not in pod()"
+OUT=$(render --set discovery.trackerUrl=https://t.example.org/ --set discovery.routeSelector=track=yes --set discovery.interval=60)
+check discoveryValues "{e['name']: e['value'] for e in ctr('discovery')['env']}['TRACKER_URL'] == 'https://t.example.org/'"
+check discoveryValues "{e['name']: e['value'] for e in ctr('discovery')['env']}['ROUTE_SELECTOR'] == 'track=yes' and 'sleep 60' in ctr('discovery')['command'][2]"
 
 [ $fail = 0 ] && echo "PASS matomo" || exit 1

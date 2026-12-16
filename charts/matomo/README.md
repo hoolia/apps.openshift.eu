@@ -31,6 +31,20 @@ host, name, user and password are filled in from the chart.
 | `secrets.type` | `kubernetes` | `externalSecret` reads the passwords from a secret store. |
 | `podLabels` | empty | Extra pod labels. |
 | `extraEnv` | empty | Further Matomo settings as environment variables. |
+| `discovery.enabled` | `true` | Track the web sites of this project, see below. |
+| `discovery.routeSelector` | `app.kubernetes.io/name=wordpress` | Label selector of the Routes that are tracked. |
+| `discovery.interval` | `300` | Seconds between two discovery passes. |
+| `discovery.trackerUrl` | empty | Tracker URL given to the sites. Empty: the address of this Matomo. |
+
+Matomo tracks the WordPress sites of its own project without manual steps. Every five
+minutes a small container next to Matomo reads the Routes of the project that match
+`discovery.routeSelector`. It gives each host one Matomo site and writes the ConfigMap
+`matomo-site-<route>` with `MATOMO_URL`, `MATOMO_SITE_ID` and `MATOMO_SITE_URL`. The
+`wordpress` chart reads that ConfigMap when its pod starts and turns tracking on; restart
+the WordPress pod once after its ConfigMap appears. Matomo never changes the site itself.
+The container has its own ServiceAccount, which may read Routes and read and write
+ConfigMaps in this project only; it changes no ConfigMap it did not make. It starts working
+once the installer has run. A site stays in Matomo when its Route is removed.
 
 At every start the pod copies the Matomo code from the image into an empty web root,
 then rebuilds `matomo.js` so that a tracker setting made in the browser, such as
