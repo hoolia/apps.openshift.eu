@@ -37,7 +37,9 @@ check default "ctr('nginx')['image'] == 'docker.io/nginxinc/nginx-unprivileged:1
 check default "obj('MariaDB')['spec']['image'] == 'docker.io/mariadb:11.4.10'"
 check default "all(c['securityContext']['runAsNonRoot'] and c['securityContext']['capabilities']['drop'] == ['ALL'] for c in pod()['containers'])"
 # the code copy keeps an installed config and rebuilds matomo.js
-check default "'[ -e matomo.php ] || cp -R /usr/src/matomo/. /var/www/html/' in ctr('matomo')['command'][2]"
+check default "'[ -e tmp/.code-copied ] || { cp -R /usr/src/matomo/. /var/www/html/ && mkdir -p tmp && touch tmp/.code-copied; }' in ctr('matomo')['command'][2]"
+# a slow first copy is not killed by the liveness probe
+check default "ctr('matomo')['startupProbe']['failureThreshold'] * ctr('matomo')['startupProbe']['periodSeconds'] >= 600 and 'initialDelaySeconds' not in ctr('matomo')['livenessProbe']"
 check default "'custom-matomo-js:update' in ctr('matomo')['command'][2]"
 check default "ref('matomo', 'MATOMO_DATABASE_PASSWORD') == [{'name': 'matomo-db', 'key': 'password'}]"
 check default "obj('Secret', 'matomo-db')['type'] == 'Opaque' and set(obj('Secret', 'matomo-db')['data']) == {'password', 'root-password'}"
@@ -85,7 +87,7 @@ check discovery "obj('ServiceAccount', 'matomo-discovery')['automountServiceAcco
 check discovery "[c['name'] for c in pod()['containers'] if any(m['name'] == 'discovery-token' for m in c['volumeMounts'])] == ['discovery']"
 check discovery "{e['name']: e['value'] for e in ctr('discovery')['env']}['ROUTE_SELECTOR'] == 'app.kubernetes.io/name=wordpress'"
 check discovery "ctr('discovery')['image'] == ctr('matomo')['image'] and ctr('discovery')['securityContext']['runAsNonRoot']"
-check discovery "'php /opt/discovery/discover.php' in ctr('discovery')['command'][2] and 'sleep 300' in ctr('discovery')['command'][2]"
+check discovery "'[ -e /var/www/html/tmp/.code-copied ] && php /opt/discovery/discover.php' in ctr('discovery')['command'][2] and 'sleep 300' in ctr('discovery')['command'][2]"
 check discovery "'getSitesIdFromSiteUrl' in obj('ConfigMap', 'matomo-discovery')['data']['discover.php']"
 OUT=$(render --set discovery.enabled=false)
 check discoveryOff "not objs('ServiceAccount') and not objs('Role') and not ctr('discovery') and 'serviceAccountName' not in pod()"
