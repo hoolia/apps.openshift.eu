@@ -15,6 +15,8 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 # the module lives in the chart: a __pycache__ there would be packaged with it
@@ -1813,6 +1815,113 @@ class LiveFindingsTest(unittest.TestCase):
         self.assertIn("- backup schedule backup-n7 (1 1 * * *): no backup yet", text)
         self.assertTrue(all(len(line) <= agent_bot.MAX_NAMESPACE_FACTS for line in text.splitlines() if line.startswith("- n")))
         self.assertEqual(len([line for line in text.splitlines() if line.startswith("- n")]), 8)
+
+
+def relay_claims(**kw):
+    c = {"iss": ISSUER, "exp": time.time() + 300, "azp": "www", "aud": ["mcp-odoo", "account"],
+         "sub": "sub-ann", "email": "Ann@Example.com", "email_verified": True}
+    c.update(kw)
+    return c
+
+
+class TokenRelayTest(Base):
+    """The visitor's own token on each turn (USER_TOKEN_ISSUER), else the anonymous principal's."""
+
+    def bot(self, **env):
+        (self.dir / "anon-secret").write_text("anon-secret-value")
+        bot = agent_bot.Bot(agent_bot.Config({
+            **self.env, "USER_TOKEN_ISSUER": ISSUER, "USER_TOKEN_CLIENTS": "www",
+            "USER_TOKEN_AUDIENCE": "mcp-odoo", "RELAY_ORIGINS": "https://www.example.com",
+            "ANON_TOKEN_URL": self.base + "/token", "ANON_CLIENT_ID": "chat-anonymous",
+            "ANON_CLIENT_SECRET_FILE": str(self.dir / "anon-secret"), **env}))
+
+        def fetch(url):
+            if url.endswith("/.well-known/openid-configuration"):
+                return {"jwks_uri": ISSUER + "/certs"}
+            return {"keys": [KEY.jwk()]}
+        bot.user_tokens.checker.fetch = fetch
+        return bot
+
+    def test_verified_visitor_turn_carries_the_relayed_token(self):
+        bot = self.bot()
+        token = KEY.token(relay_claims())
+        self.assertEqual(bot.user_tokens.put(token), "ann@example.com")
+        bot.handle(verified("ann@example.com"))
+        self.assertEqual(self.state["a2a"][-1][1], "Bearer " + token)
+        # a header only: never in the agent's text, and no bridge assertion next to it
+        self.assertNotIn(token, json.dumps(self.state["a2a"][-1][0]))
+        self.assertEqual(self.state["visitor"][-1], None)
+
+    def test_other_turns_carry_the_anonymous_token(self):
+        bot = self.bot()
+        bot.user_tokens.put(KEY.token(relay_claims()))
+        for e in (event(), verified("ann@example.com", ok=False), verified("bob@example.com")):
+            bot.handle(e)
+            self.assertEqual(self.state["a2a"][-1][1], "Bearer access-1")
+        self.assertIn("client_id=chat-anonymous", self.state["token_calls"][0])
+        self.assertEqual(len(self.state["token_calls"]), 1)
+
+    def test_refused_tokens(self):
+        bot = self.bot()
+        for claims in (relay_claims(aud="account"), relay_claims(email_verified=False),
+                       relay_claims(azp="other"), relay_claims(exp=time.time() - 3600),
+                       relay_claims(iss="https://evil.example.org"), relay_claims(email="not-an-email")):
+            with self.assertRaises(ValueError):
+                bot.user_tokens.put(KEY.token(claims))
+        with self.assertRaises(ValueError):
+            bot.user_tokens.put(OTHER.token(relay_claims()))
+        self.assertIsNone(bot.user_tokens.get("ann@example.com"))
+
+    def test_email_holds_one_subject(self):
+        bot = self.bot()
+        first = KEY.token(relay_claims())
+        bot.user_tokens.put(first)
+        with self.assertRaises(KeyError):
+            bot.user_tokens.put(KEY.token(relay_claims(sub="sub-mallory")))
+        self.assertEqual(bot.user_tokens.get("ann@example.com"), first)
+        bot.user_tokens.forget(first)
+        self.assertIsNone(bot.user_tokens.get("ann@example.com"))
+
+    def test_expired_token_falls_back_to_anonymous(self):
+        bot = self.bot()
+        bot.user_tokens.put(KEY.token(relay_claims(exp=time.time() + 10)))
+        self.assertIsNone(bot.user_tokens.get("ann@example.com"))
+
+    def test_endpoint(self):
+        bot = self.bot()
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), agent_bot.make_handler(bot, None, None, None))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/chat-token"
+
+        def call(method, token=None, origin="https://www.example.com"):
+            headers = {"Origin": origin} if origin else {}
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            req = urllib.request.Request(url, method=method, headers=headers,
+                                         data=b"" if method == "POST" else None)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.status, resp.headers
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers
+        token = KEY.token(relay_claims())
+        status, headers = call("POST", token)
+        self.assertEqual(status, 204)
+        self.assertEqual(headers["Access-Control-Allow-Origin"], "https://www.example.com")
+        self.assertEqual(bot.user_tokens.get("ann@example.com"), token)
+        self.assertEqual(call("POST", token, origin="https://evil.example.org")[0], 403)
+        self.assertEqual(call("POST")[0], 401)
+        self.assertEqual(call("POST", KEY.token(relay_claims(aud="account")))[0], 401)
+        self.assertEqual(call("POST", KEY.token(relay_claims(sub="sub-mallory")))[0], 409)
+        self.assertEqual(call("OPTIONS")[0], 204)
+        self.assertEqual(call("DELETE", token)[0], 204)
+        self.assertIsNone(bot.user_tokens.get("ann@example.com"))
+
+    def test_relay_needs_the_anonymous_principal(self):
+        with self.assertRaises(ValueError):
+            agent_bot.Config({**self.env, "USER_TOKEN_ISSUER": ISSUER, "USER_TOKEN_AUDIENCE": "mcp-odoo"})
 
 
 if __name__ == "__main__":

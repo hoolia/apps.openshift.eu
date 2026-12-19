@@ -5,7 +5,8 @@
 # routes. Configuration from the environment:
 #   CHART_CUSTOMER_PAGE         the page template (customer_page.html)
 #   CHART_CUSTOMER_PAGE_CONFIG  JSON: accountId, inbox, title, portalUrl, portalText,
-#                               staffUrl, and for the login issuerUrl and clientId
+#                               staffUrl, and for the login issuerUrl, clientId, scopes
+#                               and relay (the agent bridge's token relay path, or empty)
 #   FRONTEND_URL                the public https address of the instance
 #
 # The page needs no session: oauth2-proxy lets GET / and POST /customer/identity through
@@ -71,7 +72,9 @@ class ChartCustomerPage
       portalUrl: @config['portalUrl'].to_s, portalText: @config['portalText'].to_s,
       staffUrl: @config['staffUrl'].to_s.empty? ? '/app/login' : @config['staffUrl'].to_s,
       login: oidc && widget[1] ? { clientId: @config['clientId'], authorize: oidc['authorization_endpoint'],
-                                   token: oidc['token_endpoint'], identity: IDENTITY_PATH } : nil
+                                   token: oidc['token_endpoint'], identity: IDENTITY_PATH,
+                                   scope: (%w[openid email profile] + Array(@config['scopes'])).uniq.join(' '),
+                                   relay: @config['relay'].to_s } : nil
     }
     # block forms: a replacement string would read the backslashes in the values
     body = @template.gsub('__NONCE__') { nonce }

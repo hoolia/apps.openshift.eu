@@ -68,7 +68,8 @@ class CustomerPageTest < Minitest::Test
     assert_equal '/app/login', s['staffUrl']
     assert_equal 'https://portal.example.com/my', s['portalUrl']
     assert_equal({ 'clientId' => 'site', 'authorize' => DISCOVERY['authorization_endpoint'],
-                   'token' => DISCOVERY['token_endpoint'], 'identity' => '/customer/identity' }, s['login'])
+                   'token' => DISCOVERY['token_endpoint'], 'identity' => '/customer/identity',
+                   'scope' => 'openid email profile', 'relay' => '' }, s['login'])
     # the key never reaches the browser
     refute_includes html, KEY
     assert_includes html, '<title>Support &lt;Desk&gt;</title>'
@@ -78,6 +79,14 @@ class CustomerPageTest < Minitest::Test
     assert_includes headers['content-security-policy'], "frame-ancestors 'none'"
     assert_includes headers['content-security-policy'], "connect-src 'self' https://login.example.com;"
     assert_equal 'no-store', headers['cache-control']
+  end
+
+  def test_relay_and_its_scopes_reach_the_login
+    a = app('scopes' => %w[chat-agent mcp-odoo openid], 'relay' => '/chat-token')
+    _, _, body = a.call('PATH_INFO' => '/', 'REQUEST_METHOD' => 'GET')
+    login = settings(body.join)['login']
+    assert_equal 'openid email profile chat-agent mcp-odoo', login['scope']
+    assert_equal '/chat-token', login['relay']
   end
 
   def test_a_title_cannot_end_the_script

@@ -1,3 +1,9 @@
+# server: the ivnvxd/mcp-server-odoo Deployment, acting as odoo.user for every caller.
+# gateway: no Deployment; Odoo's own /mcp (module mcp_server with a bearer door for the
+# caller's token, for example grncloud_mcp_oidc) registered at the gateway, which filters the
+# tools per role and exchanges each caller's token for Odoo, so every call runs as the caller
+mode: server
+
 # Team of the tenant the server serves: the chart puts every object into <tenant>-<team>, a
 # namespace the team already has. Empty: the release namespace
 team: ""
@@ -137,3 +143,46 @@ networkPolicy:
     - 127.0.0.0/8
     dnsNamespace: openshift-dns
     dnsPort: 5353
+
+# Mode gateway only
+gateway:
+  odoo:
+    # Host of the Odoo instance, for example erp.example.com; required
+    host: ""
+    # Empty: 443 with tls, 80 without
+    port: null
+    path: /mcp
+    tls: true
+  # Extra labels of the AgentgatewayBackend, for example the platform's exposure label
+  labels: {}
+  # Extra annotations of the AgentgatewayBackend, for example the audience the platform's
+  # route requires of a caller's token ({"agentgateway.dev/mcp-audience": mcp-odoo})
+  annotations: {}
+  # Role name to CEL condition on the caller's token (jwt.<claim>). Every role whose
+  # condition holds adds its tools; a role without tools adds none
+  roles:
+    admin: 'has(jwt.groups) && "admins" in jwt.groups'
+    customer: 'has(jwt.email_verified) && jwt.email_verified'
+    public: "true"
+  # Role name to the tool names it sees and calls; ["*"] is every tool
+  tools:
+    admin: ["*"]
+    customer: []
+    public: []
+  # The caller's token exchanged for one of Odoo's audience (RFC 8693). Off: the gateway
+  # sends Odoo no credential, which only an Odoo that admits anonymous callers answers
+  tokenExchange:
+    enabled: true
+    # Token endpoint of the issuer, for example
+    # https://login.example.com/realms/public/protocol/openid-connect/token
+    url: ""
+    # Confidential client allowed to exchange tokens of the caller's audience
+    clientId: ""
+    # Audience of the exchanged token, the one Odoo checks
+    audience: odoo
+    # Existing Secret with the client secret (an ExternalSecret of the GitOps repository)
+    secretRef:
+      name: ""
+      key: client-secret
+    # Exchanged tokens kept per subject token, for example {inMemory: {maxEntries: 1000}}
+    cache: {}

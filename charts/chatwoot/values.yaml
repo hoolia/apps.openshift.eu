@@ -248,6 +248,9 @@ sso:
       login:
         issuerUrl: ""
         clientId: ""
+        # extra scopes the login asks, for the token the page relays to the agent bridge
+        # with agentBot.tokenRelay.enabled (the chat agent's and its MCP servers' audiences)
+        scopes: []
 
 # the login bridge next to oauth2-proxy, with sso.enabled
 loginBridge:
@@ -566,6 +569,31 @@ agentBot:
   # or as the public user. Needs odoo.database
   visitorIdentity:
     enabled: false
+  # the visitor's own single sign-on access token on every turn instead: the website posts a
+  # logged-in visitor's token to https://<route.hostname>/chat-token; the bridge keeps it in
+  # memory until it expires, and sends it as Authorization with each turn of the contact
+  # Chatwoot verified for that email. Every other turn carries the anonymous principal's
+  # token. The agent forwards Authorization (kagent allowedHeaders) and the gateway
+  # exchanges it per MCP server, so every tool call runs as the visitor or as the public user
+  tokenRelay:
+    enabled: false
+    # OIDC issuer of the visitors' tokens; required
+    issuer: ""
+    # clients (azp) whose tokens the relay takes, for example the website's; empty: any
+    clients: []
+    # audience a relayed token must carry; required
+    audience: ""
+    # origins a browser posts the token from, for example https://www.example.com
+    origins: []
+    # the anonymous principal: a confidential client of the same issuer (client credentials)
+    anonymous:
+      # token endpoint; required
+      tokenUrl: ""
+      clientId: ""
+      # existing Secret with the client secret; empty: Secret chatwoot-agent-anonymous of
+      # secrets.anonymousClientSecret (or its externalSecret item anonymous-client-secret)
+      existingSecret: ""
+      key: client-secret
 
 # A panel in the conversation sidebar (Chatwoot Dashboard App) where staff ask the agent to
 # summarise the conversation, suggest a reply or answer a question. Needs sso.enabled: the
@@ -728,6 +756,9 @@ secrets:
   # key the bridge signs the chat visitor with, with agentBot.visitorIdentity.enabled; Odoo
   # needs the same value. Empty: generated once and kept
   chatVisitorKey: ""
+  # client secret of agentBot.tokenRelay.anonymous.clientId, with agentBot.tokenRelay.enabled
+  # and no anonymous.existingSecret; required
+  anonymousClientSecret: ""
   externalSecret:
     storeKind: ClusterSecretStore
     storeName: ""

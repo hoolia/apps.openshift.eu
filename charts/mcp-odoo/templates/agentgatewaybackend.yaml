@@ -1,0 +1,36 @@
+{{- if eq (include "mcp-odoo.mode" .) "gateway" }}
+{{- $g := .Values.gateway }}
+{{- if not $g.odoo.host }}{{ fail "gateway.odoo.host is required in mode gateway" }}{{ end }}
+# Odoo's own MCP endpoint (module mcp_server) as one static target of the gateway; the
+# platform's exposure label makes the gateway route and authenticate it
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ include "mcp-odoo.namespace" . }}
+  labels:
+    {{- include "mcp-odoo.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+    {{- include "mcp-odoo.catalogLabels" . | nindent 4 }}
+    {{- with $g.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $g.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  mcp:
+    targets:
+    - name: {{ .Values.mcp.targetName }}
+      static:
+        host: {{ $g.odoo.host }}
+        port: {{ $g.odoo.port | default (ternary 443 80 $g.odoo.tls) }}
+        path: {{ $g.odoo.path | default "/mcp" }}
+        protocol: StreamableHTTP
+        {{- if $g.odoo.tls }}
+        policies:
+          tls:
+            sni: {{ $g.odoo.host }}
+        {{- end }}
+{{- end }}

@@ -29,3 +29,24 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- .Release.Namespace -}}
 {{- end -}}
 {{- end -}}
+
+{{/* server: the ivnvxd server as one Odoo user; gateway: Odoo's own /mcp behind the gateway as each caller */}}
+{{- define "mcp-odoo.mode" -}}
+{{- $m := .Values.mode | default "server" -}}
+{{- if not (has $m (list "server" "gateway")) }}{{ fail "mode is server or gateway" }}{{ end -}}
+{{- $m -}}
+{{- end -}}
+
+{{/* One Allow rule per role: (<condition>) && the tool is in the role's list; "*" allows every tool */}}
+{{- define "mcp-odoo.toolRules" -}}
+{{- $g := .Values.gateway -}}
+{{- range $role := keys $g.roles | sortAlpha }}
+{{- $cond := index $g.roles $role }}
+{{- $tools := index $g.tools $role | default list }}
+{{- if has "*" $tools }}
+- {{ printf "(%s)" $cond | quote }}
+{{- else if $tools }}
+- {{ printf "(%s) && mcp.tool.name in %s" $cond (toJson $tools) | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}

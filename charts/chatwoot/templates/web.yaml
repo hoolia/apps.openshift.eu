@@ -64,7 +64,7 @@ spec:
         - name: CHART_CUSTOMER_PAGE
           value: /scripts/customer_page.html
         - name: CHART_CUSTOMER_PAGE_CONFIG
-          value: {{ dict "accountId" (int .Values.account.id) "inbox" $c.inbox "title" $c.title "portalUrl" $c.portalUrl "portalText" $c.portalText "staffUrl" "/app/login" "issuerUrl" $c.login.issuerUrl "clientId" $c.login.clientId | toJson | quote }}
+          value: {{ dict "accountId" (int .Values.account.id) "inbox" $c.inbox "title" $c.title "portalUrl" $c.portalUrl "portalText" $c.portalText "staffUrl" "/app/login" "issuerUrl" $c.login.issuerUrl "clientId" $c.login.clientId "scopes" ($c.login.scopes | default list) "relay" (ternary "/chat-token" "" (not (empty (include "wrapper.tokenRelay" .)))) | toJson | quote }}
         {{- end }}
         ports:
         - name: http
