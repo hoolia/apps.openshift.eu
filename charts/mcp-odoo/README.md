@@ -42,6 +42,27 @@ oauth2-proxy sidecar takes the Service port and the server listens on
 401; a token whose groups claim names none of `auth.allowedGroups` gets 403. The README of
 `mcp-auth` lists every `auth.*` value.
 
+### Mode gateway: every call as its caller
+
+`mode: gateway` renders no Deployment. It registers Odoo's own `/mcp` (module `mcp_server`)
+at an agentgateway (1.8 or later) and carries each caller's identity to it:
+
+- AgentgatewayBackend `<release>`: one static MCP target, `gateway.odoo.host`, port and path,
+  TLS by default. `gateway.labels` carries the platform's exposure label, so the platform
+  routes and authenticates the endpoint.
+- AgentgatewayPolicy `<release>` on that backend:
+  - `backend.mcp.authorization`: one Allow rule per role,
+    `(<gateway.roles.<role>>) && mcp.tool.name in <gateway.tools.<role>>`, or the condition
+    alone for `["*"]`. `tools/list` shows a caller only the tools of its roles; any other
+    `tools/call` gets 403.
+  - `backend.auth.oauthTokenExchange` (RFC 8693): the caller's bearer token exchanged at
+    `gateway.tokenExchange.url` by client `gateway.tokenExchange.clientId` (secret in
+    `gateway.tokenExchange.secretRef`) for audience `gateway.tokenExchange.audience`.
+- Odoo needs a bearer door that runs a call as the token's subject; `mcp_server` alone takes
+  its own API keys and OAuth tokens only. Odoo's record rules then bound every call.
+- The gateway must keep the caller's token after authenticating it, so the exchange can use
+  it as the subject token.
+
 ## Install
 
 ```bash
@@ -73,6 +94,7 @@ the MCP gateway in front of it, or with a bearer token when `auth.enabled` is se
 
 ## Values
 
+- `mode` (default: `server`): `server` or `gateway`.
 - `team` (default: empty), `tenant` (default: empty): team namespace `<tenant>-<team>`.
 - `image.repository`, `image.tag` (default: `ghcr.io/ivnvxd/mcp-server-odoo`, `0.9.0`).
 - `odoo.url` (default: empty): address of the Odoo instance; required.
@@ -96,3 +118,12 @@ the MCP gateway in front of it, or with a bearer token when `auth.enabled` is se
 - `networkPolicy.enabled` (default: true), `networkPolicy.ingressNamespaces` (default: `[]`):
   namespaces that may call the server besides its own, for example the gateway's.
 - `networkPolicy.egress.*`: internet egress except private ranges, plus DNS.
+- `gateway.odoo.host` (required in mode `gateway`), `gateway.odoo.port` (default: 443 with
+  TLS, 80 without), `gateway.odoo.path` (default: `/mcp`), `gateway.odoo.tls` (default: true).
+- `gateway.labels` (default: `{}`): extra labels of the AgentgatewayBackend.
+- `gateway.roles` (default: `admin`, `customer`, `public`): role name to CEL condition on
+  `jwt.<claim>`.
+- `gateway.tools` (default: `admin: ["*"]`): role name to the tools it sees and calls.
+- `gateway.tokenExchange.enabled` (default: true), `.url`, `.clientId`, `.audience`
+  (default: `odoo`), `.secretRef.name`, `.secretRef.key` (default: `client-secret`),
+  `.cache` (default: `{}`).

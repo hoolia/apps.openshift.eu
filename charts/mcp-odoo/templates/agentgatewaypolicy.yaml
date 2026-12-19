@@ -1,0 +1,52 @@
+{{- if eq (include "mcp-odoo.mode" .) "gateway" }}
+{{- $g := .Values.gateway }}
+{{- $x := $g.tokenExchange }}
+{{- $rules := include "mcp-odoo.toolRules" . | trim }}
+{{- if not $rules }}{{ fail "gateway.roles and gateway.tools allow no tool" }}{{ end }}
+# Which tools each caller's role sees and calls, and the token Odoo receives: the caller's
+# own token exchanged for Odoo's audience (RFC 8693), so Odoo runs every call as that caller
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ include "mcp-odoo.namespace" . }}
+  labels:
+    {{- include "mcp-odoo.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  targetRefs:
+  - group: agentgateway.dev
+    kind: AgentgatewayBackend
+    name: {{ .Release.Name }}
+  backend:
+    mcp:
+      authorization:
+        action: Allow
+        policy:
+          matchExpressions:
+          {{- $rules | nindent 10 }}
+    {{- if $x.enabled }}
+    {{- if not (and $x.url $x.clientId $x.audience $x.secretRef.name) }}{{ fail "gateway.tokenExchange needs url, clientId, audience and secretRef.name" }}{{ end }}
+    auth:
+      oauthTokenExchange:
+        grantType: TokenExchange
+        url: {{ $x.url | quote }}
+        audiences:
+        - {{ $x.audience | quote }}
+        subjectToken:
+          source:
+            header:
+              name: Authorization
+              prefix: "Bearer "
+        clientAuth:
+          clientId: {{ $x.clientId | quote }}
+          method: ClientSecretBasic
+          secretRef:
+            name: {{ $x.secretRef.name }}
+            key: {{ $x.secretRef.key | default "client-secret" }}
+        {{- with $x.cache }}
+        cache:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    {{- end }}
+{{- end }}

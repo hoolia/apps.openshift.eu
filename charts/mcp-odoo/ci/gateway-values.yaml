@@ -1,0 +1,19 @@
+mode: gateway
+gateway:
+  odoo:
+    host: erp.example.com
+  labels:
+    mcp.grn.cloud/expose: public
+  roles:
+    admin: 'has(jwt.groups) && "example-admins" in jwt.groups'
+    customer: 'has(jwt.email_verified) && jwt.email_verified'
+    public: "true"
+  tools:
+    admin: ["*"]
+    customer: [my_account, my_order]
+    public: [shop_catalog]
+  tokenExchange:
+    url: https://login.example.com/realms/public/protocol/openid-connect/token
+    clientId: mcp-odoo
+    secretRef:
+      name: mcp-odoo-token-exchange

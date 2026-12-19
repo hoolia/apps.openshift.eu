@@ -1,8 +1,8 @@
 apiVersion: v2
 name: mcp-odoo
-description: Odoo MCP server (ivnvxd/mcp-server-odoo) for a tenant or one of its teams, acting as one Odoo user through its API key
+description: Odoo MCP server for a tenant or one of its teams, as one Odoo user through its API key (ivnvxd/mcp-server-odoo) or as each caller through Odoo's own /mcp behind the gateway
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.9.0"
 home: https://apps.openshift.eu
 icon: https://cdn.simpleicons.org/odoo

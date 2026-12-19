@@ -1,3 +1,4 @@
+{{- if eq (include "mcp-odoo.mode" .) "server" }}
 {{- if .Values.networkPolicy.enabled }}
 # Callers: the own project and the listed namespaces (an MCP gateway); egress to the internet
 apiVersion: networking.k8s.io/v1
@@ -48,4 +49,5 @@ spec:
         {{- end }}
   {{- end }}
   {{- end }}
+{{- end }}
 {{- end }}
