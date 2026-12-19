@@ -121,6 +121,7 @@ the MCP gateway in front of it, or with a bearer token when `auth.enabled` is se
 - `gateway.odoo.host` (required in mode `gateway`), `gateway.odoo.port` (default: 443 with
   TLS, 80 without), `gateway.odoo.path` (default: `/mcp`), `gateway.odoo.tls` (default: true).
 - `gateway.labels` (default: `{}`): extra labels of the AgentgatewayBackend.
+- `gateway.annotations` (default: `{}`): extra annotations of the AgentgatewayBackend, such as the audience a platform route requires of the caller's token.
 - `gateway.roles` (default: `admin`, `customer`, `public`): role name to CEL condition on
   `jwt.<claim>`.
 - `gateway.tools` (default: `admin: ["*"]`): role name to the tools it sees and calls.

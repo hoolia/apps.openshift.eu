@@ -446,7 +446,8 @@ sequenceDiagram
 - A turn of a contact Chatwoot verified for that email (`hmac_verified`) carries the token;
   any other turn, and a turn after the token expired, carries the token of the anonymous
   principal: client credentials of `anonymous.clientId` at `anonymous.tokenUrl`, secret in
-  `anonymous.existingSecret`.
+  `anonymous.existingSecret`, else in Secret `chatwoot-agent-anonymous` from
+  `secrets.anonymousClientSecret` or the external secret item `anonymous-client-secret`.
 - The agent forwards it with kagent `allowedHeaders: [Authorization]`; the gateway in front
   of each MCP server decides the tools and the server's credential. It replaces
   `visitorIdentity` and wins over it when both are on.

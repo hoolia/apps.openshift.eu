@@ -15,6 +15,10 @@ metadata:
     {{- with $g.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- with $g.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   mcp:
     targets:

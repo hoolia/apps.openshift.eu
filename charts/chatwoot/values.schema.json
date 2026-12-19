@@ -919,6 +919,10 @@
         "chatVisitorKey": {
           "type": "string",
           "description": "Key the bridge signs the chat visitor with for Odoo, with agentBot.visitorIdentity.enabled; empty: generated once and kept"
+        },
+        "anonymousClientSecret": {
+          "type": "string",
+          "description": "Client secret of the anonymous principal, with agentBot.tokenRelay.enabled and no anonymous.existingSecret"
         }
       }
     }

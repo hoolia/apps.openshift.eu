@@ -155,6 +155,9 @@ gateway:
     tls: true
   # Extra labels of the AgentgatewayBackend, for example the platform's exposure label
   labels: {}
+  # Extra annotations of the AgentgatewayBackend, for example the audience the platform's
+  # route requires of a caller's token ({"agentgateway.dev/mcp-audience": mcp-odoo})
+  annotations: {}
   # Role name to CEL condition on the caller's token (jwt.<claim>). Every role whose
   # condition holds adds its tools; a role without tools adds none
   roles:

@@ -587,7 +587,8 @@ agentBot:
       # token endpoint; required
       tokenUrl: ""
       clientId: ""
-      # existing Secret with the client secret; required
+      # existing Secret with the client secret; empty: Secret chatwoot-agent-anonymous of
+      # secrets.anonymousClientSecret (or its externalSecret item anonymous-client-secret)
       existingSecret: ""
       key: client-secret
 
@@ -752,6 +753,9 @@ secrets:
   # key the bridge signs the chat visitor with, with agentBot.visitorIdentity.enabled; Odoo
   # needs the same value. Empty: generated once and kept
   chatVisitorKey: ""
+  # client secret of agentBot.tokenRelay.anonymous.clientId, with agentBot.tokenRelay.enabled
+  # and no anonymous.existingSecret; required
+  anonymousClientSecret: ""
   externalSecret:
     storeKind: ClusterSecretStore
     storeName: ""

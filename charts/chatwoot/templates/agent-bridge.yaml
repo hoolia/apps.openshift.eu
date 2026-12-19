@@ -143,7 +143,7 @@ spec:
         - name: ANON_CLIENT_ID
           value: {{ required "agentBot.tokenRelay.anonymous.clientId is required" $r.anonymous.clientId | quote }}
         - name: ANON_CLIENT_SECRET_FILE
-          value: /etc/chatwoot-agent-anonymous/{{ $r.anonymous.key | default "client-secret" }}
+          value: /etc/chatwoot-agent-anonymous/{{ ternary ($r.anonymous.key | default "client-secret") "anonymous-client-secret" (not (empty $r.anonymous.existingSecret)) }}
         {{- end }}
         {{- if include "wrapper.visitorIdentity" . }}
         # the visitor as the Odoo user of the agent's MCP calls (header X-Chat-Visitor)
@@ -299,7 +299,7 @@ spec:
       {{- if include "wrapper.tokenRelay" . }}
       - name: anonymous
         secret:
-          secretName: {{ required "agentBot.tokenRelay.anonymous.existingSecret is required" .Values.agentBot.tokenRelay.anonymous.existingSecret }}
+          secretName: {{ .Values.agentBot.tokenRelay.anonymous.existingSecret | default "chatwoot-agent-anonymous" }}
           defaultMode: 0440
       {{- end }}
       {{- if .Values.tenantFacts.enabled }}

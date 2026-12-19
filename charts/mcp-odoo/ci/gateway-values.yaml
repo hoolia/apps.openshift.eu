@@ -4,6 +4,8 @@ gateway:
     host: erp.example.com
   labels:
     mcp.grn.cloud/expose: public
+  annotations:
+    agentgateway.dev/mcp-audience: mcp-odoo
   roles:
     admin: 'has(jwt.groups) && "example-admins" in jwt.groups'
     customer: 'has(jwt.email_verified) && jwt.email_verified'
