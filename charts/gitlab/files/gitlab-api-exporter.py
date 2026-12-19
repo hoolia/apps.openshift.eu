@@ -143,13 +143,16 @@ def waits_for_gate(statuses, now):
     return now - done > UNSCORED_AFTER
 
 
-def lacks_verdict(statuses, since, now):
+def lacks_verdict(api, pid, sha, statuses, now):
     """A head that has gone VERDICT_AFTER without both AI verdicts, or with an unavailable one."""
     names = {s["name"]: s for s in statuses}
     ai = [names[n] for n in AI_CHECKS if n in names and names[n].get("status") in FINAL]
     if any((s.get("description") or "").startswith(UNAVAILABLE) for s in ai):
         return True
-    return len(ai) < len(AI_CHECKS) and since is not None and now - since > VERDICT_AFTER
+    if len(ai) == len(AI_CHECKS):
+        return False
+    since = head_since(api, pid, sha, statuses)
+    return since is not None and now - since > VERDICT_AFTER
 
 
 def head_since(api, pid, sha, statuses):
@@ -174,8 +177,7 @@ def unscored(api, pid, labels, metrics, now):
                 "Open merge requests with both AI verdicts for over 2 hours and no confidence-gate status", labels, count)
     # a project counts as reviewed once any open head carries an AI status; others have no hub
     reviewed = any(s["name"] in AI_CHECKS for _, statuses in heads for s in statuses)
-    stuck = sum(int(lacks_verdict(statuses, head_since(api, pid, mr["sha"], statuses), now))
-                for mr, statuses in heads) if reviewed else 0  # fmt: skip
+    stuck = sum(int(lacks_verdict(api, pid, mr["sha"], statuses, now)) for mr, statuses in heads) if reviewed else 0
     metrics.add("gitlab_merge_requests_without_verdict",
                 "Open merge requests whose head has gone 1 hour without both AI verdicts, or has an unavailable one",
                 labels, stuck)
