@@ -31,6 +31,10 @@ spec:
   redirectUris:
   - {{ printf "%s/s/saml/login_check" $siteUrl | quote }}
   attributes:
+    # Keycloak 26 reads the assertion consumer service of a request that
+    # leaves it out (Mautic's always does) from this attribute; the second
+    # key is the older spelling older Keycloaks read.
+    saml_assertion_consumer_url_post: {{ printf "%s/s/saml/login_check" $siteUrl | quote }}
     saml_assertion_consumer_post_url: {{ printf "%s/s/saml/login_check" $siteUrl | quote }}
     saml_name_id_format: email
     saml_force_name_id_format: "true"

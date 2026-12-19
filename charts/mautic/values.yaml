@@ -47,6 +47,16 @@ secrets:
   oauthKeys:
     privateKey: ""
     encryptionKey: ""
+  # -- PEM certificate and PKCS#1 private key of the key pair the SAML
+  # service provider signs its requests with (base64 of the PEM, one layer
+  # more than a plain PEM: Mautic base64-decodes the value it receives).
+  # Set both to have the chart write the Secret mautic-saml-sp itself.
+  # Empty (default): in secrets.type kubernetes a Job generates the key pair
+  # once and keeps it across upgrades; in externalSecret the values come
+  # from the items below.
+  samlSpTls:
+    certificate: ""
+    privateKey: ""
   # -- Password of the MariaDB user of the bundled MariaDB.
   mariadbPassword: ""
   # -- Root password of the bundled MariaDB.
@@ -68,6 +78,8 @@ secrets:
       adminPassword: mautic-admin-password
       oauthPrivateKey: mautic-oauth-private-key
       oauthEncryptionKey: mautic-oauth-encryption-key
+      samlSpCertificate: mautic-saml-sp-certificate
+      samlSpPrivateKey: mautic-saml-sp-private-key
       mariadbPassword: mautic-mariadb-password
       mariadbRootPassword: mautic-mariadb-root-password
       valkeyPassword: mautic-valkey-password
@@ -122,6 +134,12 @@ upstream:
         configMapKeyRef:
           name: mautic-saml-metadata
           key: metadata.xml
+      # The key pair the service provider signs its requests with: the
+      # Secret mautic-saml-sp, generated once by this chart's Job or brought
+      # by the values secrets.samlSpTls or the ExternalSecret. Mautic fails
+      # to generate a key pair itself (its openssl_pkey_export_to_file call
+      # writes an empty file), so the chart always provides one.
+      spCertificateSecret: mautic-saml-sp
       # Keycloak attribute names (the client's protocol mappers publish
       # these) mapped to Mautic's user fields.
       attributes:
