@@ -109,6 +109,9 @@ class AnnotationTest(unittest.TestCase):
         self.assertTrue(server["url"].endswith("/_target/acme-agents.officeagent"))
 
     def test_human_oauth_login_is_unchanged(self):
+        # restored after the test: a stub left behind makes every later to_server a human login
+        saved = ms.oauth_client
+        self.addCleanup(setattr, ms, "oauth_client", saved)
         ms.oauth_client = lambda obj: ({"type": "oauth2"}, "")
         server, _ = ms.to_server(remote("gmail", "https://gmailmcp.googleapis.com/mcp/v1", {
             "openhands.dev/auth": "oauth2", "mcp.openshift.eu/auth": "oidc",
