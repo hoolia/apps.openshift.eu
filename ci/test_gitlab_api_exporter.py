@@ -85,6 +85,43 @@ class Collect(unittest.TestCase):
         api.routes["/projects/20/repository/commits/s1/statuses"] = scored
         self.assertTrue(lines(exporter.collect(api, "gitlab.example.org", 30, NOW), "gitlab_merge_requests_unscored")[0].endswith(" 0"))
 
+    def test_a_head_without_both_verdicts_after_an_hour_or_with_an_unavailable_one_is_counted(self):
+        heads = [{"iid": 1, "sha": "s1", "updated_at": "2026-11-01T11:00:00Z"},
+                 {"iid": 2, "sha": "s2", "updated_at": "2026-11-01T11:00:00Z", "draft": True},
+                 {"iid": 3, "sha": "s3", "updated_at": "2026-11-01T11:50:00Z"},
+                 {"iid": 4, "sha": "s4", "updated_at": "2026-11-01T11:00:00Z"}]
+        claude = {"name": "ai-review/claude", "status": "success", "description": "VERDICT: OK",
+                  "created_at": "2026-11-01T10:00:00Z"}
+        api = FakeApi(routes(**{
+            "/projects/20/merge_requests:opened": heads,
+            # an hour and more with one verdict, and a draft with an unavailable one
+            "/projects/20/repository/commits/s1/statuses": [claude],
+            "/projects/20/repository/commits/s2/statuses": [claude, dict(claude, name="ai-review/codex",
+                                                                         description="VERDICT: unavailable")],
+            # no status at all for 10 minutes is still on time
+            "/projects/20/repository/commits/s3/statuses": [],
+            "/projects/20/repository/commits/s3": {"committed_date": "2026-11-01T11:50:00Z"},
+            "/projects/20/repository/commits/s4/statuses": [claude, dict(claude, name="ai-review/codex")],
+        }))  # fmt: skip
+        text = exporter.collect(api, "gitlab.example.org", 30, NOW)
+        self.assertTrue(lines(text, "gitlab_merge_requests_without_verdict")[0].endswith(" 2"))
+
+    def test_a_project_without_any_ai_status_has_no_hub_and_counts_nothing(self):
+        api = FakeApi(routes(**{"/projects/20/merge_requests:opened": [{"iid": 1, "sha": "s1",
+                                                                         "updated_at": "2026-11-01T11:00:00Z"}],
+                                "/projects/20/repository/commits/s1/statuses": []}))  # fmt: skip
+        text = exporter.collect(api, "gitlab.example.org", 30, NOW)
+        self.assertTrue(lines(text, "gitlab_merge_requests_without_verdict")[0].endswith(" 0"))
+
+    def test_waiting_jobs_are_counted_per_status_with_the_oldest_wait(self):
+        jobs = [{"status": "pending", "queued_duration": 1800.4, "created_at": "2026-11-01T10:00:00Z"},
+                {"status": "pending", "queued_duration": 60.0, "created_at": "2026-11-01T11:58:00Z"},
+                {"status": "waiting_for_resource", "created_at": "2026-11-01T11:00:00Z"}]
+        text = exporter.collect(FakeApi(routes(**{"/projects/20/jobs": jobs})), "gitlab.example.org", 30, NOW)
+        waiting = {ln.split('status="')[1].split('"')[0]: ln.rsplit(" ", 1)[1] for ln in lines(text, "gitlab_jobs_waiting")}
+        self.assertEqual(waiting, {"pending": "2", "waiting_for_resource": "1"})
+        self.assertTrue(lines(text, "gitlab_jobs_oldest_waiting_seconds")[0].endswith(" 3600"))
+
     def test_a_broken_project_is_counted_and_the_rest_still_served(self):
         other = {"id": 21, "path_with_namespace": "group/other", "default_branch": "main"}
         api = FakeApi(routes(**{"/projects": [other, PROJECT]}), broken=("/projects/21/pipelines",))
