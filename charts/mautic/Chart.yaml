@@ -1,0 +1,33 @@
+apiVersion: v2
+name: mautic
+description: Mautic marketing automation (contacts, segments, campaigns, emails) with SAML single sign-on and its MCP server for AI assistants behind Mautic's own login
+type: application
+version: 0.1.0
+appVersion: 7.2.2
+home: https://apps.openshift.eu
+icon: https://avatars.githubusercontent.com/u/5257677?s=200&v=4
+keywords:
+- marketing
+- email
+- campaigns
+- crm
+- mautic
+- saml
+- mcp
+sources:
+- https://github.com/mautic/mautic
+- https://github.com/kopexa-grc/mautic-stack
+- https://github.com/hoolia/apps.openshift.eu
+maintainers:
+- name: GRN.CLOUD B.V.
+  url: https://apps.openshift.eu
+annotations:
+  charts.openshift.io/name: Mautic
+  charts.openshift.io/provider: GRN.CLOUD B.V.
+  apps.openshift.eu/category: marketing
+  apps.openshift.eu/vendor: Mautic
+dependencies:
+- name: mautic
+  version: 0.4.6
+  repository: oci://ghcr.io/kopexa-grc/charts
+  alias: upstream
