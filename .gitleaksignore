@@ -1,0 +1,3 @@
+# gitleaks findings that are not secrets, one fingerprint per line (commit:file:rule:line)
+# RFC 6455 example Sec-WebSocket-Key ("the sample nonce") in a WebSocket handshake test
+819583f3c50e219486be71ed65376d27d9380e87:ci/test_chatwoot_mobile_gate.py:generic-api-key:140

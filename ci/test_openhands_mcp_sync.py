@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +67,9 @@ class MetadataServer:
                             "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
                             "-keyout", key, "-out", cert], check=True, capture_output=True)
         os.environ["SSL_CERT_FILE"] = cert
+        # urlopen keeps one opener whose TLS context reads the CA file once (Python 3.12+);
+        # drop it, or an earlier test's https call leaves an opener that rejects this certificate
+        urllib.request.install_opener(None)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(cert, key)
@@ -109,6 +113,9 @@ class AnnotationTest(unittest.TestCase):
         self.assertTrue(server["url"].endswith("/_target/acme-agents.officeagent"))
 
     def test_human_oauth_login_is_unchanged(self):
+        # restored after the test: a stub left behind makes every later to_server a human login
+        saved = ms.oauth_client
+        self.addCleanup(setattr, ms, "oauth_client", saved)
         ms.oauth_client = lambda obj: ({"type": "oauth2"}, "")
         server, _ = ms.to_server(remote("gmail", "https://gmailmcp.googleapis.com/mcp/v1", {
             "openhands.dev/auth": "oauth2", "mcp.openshift.eu/auth": "oidc",
