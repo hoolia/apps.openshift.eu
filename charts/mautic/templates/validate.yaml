@@ -1,0 +1,19 @@
+{{- /* Render-time checks; render no object. */}}
+{{- $v := .Values }}
+{{- if $v.upstream.mautic.saml.enabled }}
+{{- if not $v.sso.enabled }}
+{{- fail "upstream.mautic.saml.enabled needs sso.enabled true: this chart fetches the IdP metadata and creates the Keycloak client; set upstream.mautic.saml.enabled false to run without single sign-on" }}
+{{- end }}
+{{- if not $v.sso.keycloak.url }}
+{{- fail "sso.keycloak.url is required while single sign-on is enabled: the base URL of the Keycloak, e.g. https://sso.example.com" }}
+{{- end }}
+{{- if not $v.sso.keycloak.realm }}
+{{- fail "sso.keycloak.realm is required while single sign-on is enabled" }}
+{{- end }}
+{{- end }}
+{{- if and $v.sso.enabled (not $v.upstream.mautic.saml.enabled) }}
+{{- fail "sso.enabled true but upstream.mautic.saml.enabled false: set one of the two consistently" }}
+{{- end }}
+{{- if and (ne $v.secrets.type "kubernetes") (ne $v.secrets.type "externalSecret") }}
+{{- fail (printf "secrets.type %q is not kubernetes or externalSecret" $v.secrets.type) }}
+{{- end }}

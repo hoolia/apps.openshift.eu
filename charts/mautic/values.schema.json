@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "route": {
+      "type": "object",
+      "properties": {
+        "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+        "annotations": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    },
+    "sso": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean", "title": "Single sign-on through Keycloak (SAML)"},
+        "keycloak": {
+          "type": "object",
+          "properties": {
+            "url": {"type": "string", "title": "Base URL of the Keycloak"},
+            "realm": {"type": "string", "title": "Realm users log in to"},
+            "realmRef": {
+              "type": "object",
+              "properties": {
+                "kind": {"type": "string"},
+                "name": {"type": "string"}
+              }
+            },
+            "client": {
+              "type": "object",
+              "properties": {
+                "create": {"type": "boolean", "title": "Create the SAML client (KeycloakClient)"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "type": {"type": "string", "enum": ["kubernetes", "externalSecret"]},
+        "secretKey": {"type": "string", "title": "Mautic secret_key (encrypts stored credentials)"},
+        "adminPassword": {"type": "string", "title": "Password of the local admin"},
+        "oauthKeys": {
+          "type": "object",
+          "properties": {
+            "privateKey": {"type": "string", "title": "RSA private key (PEM) the OAuth server signs with"},
+            "encryptionKey": {"type": "string", "title": "OAuth codes and refresh token secret"}
+          }
+        },
+        "mariadbPassword": {"type": "string", "title": "MariaDB user password"},
+        "mariadbRootPassword": {"type": "string", "title": "MariaDB root password"},
+        "valkeyPassword": {"type": "string", "title": "Valkey password"},
+        "mailerDsn": {"type": "string", "title": "SMTP DSN of the mail server"},
+        "externalSecret": {
+          "type": "object",
+          "properties": {
+            "storeKind": {"type": "string"},
+            "storeName": {"type": "string"},
+            "refreshInterval": {"type": "string"},
+            "items": {
+              "type": "object",
+              "properties": {
+                "secretKey": {"type": "string"},
+                "adminPassword": {"type": "string"},
+                "oauthPrivateKey": {"type": "string"},
+                "oauthEncryptionKey": {"type": "string"},
+                "mariadbPassword": {"type": "string"},
+                "mariadbRootPassword": {"type": "string"},
+                "valkeyPassword": {"type": "string"},
+                "mailerDsn": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "upstream": {
+      "type": "object",
+      "title": "Values of the upstream mautic chart",
+      "properties": {
+        "mautic": {
+          "type": "object",
+          "properties": {
+            "siteUrl": {"type": "string", "title": "Public URL of Mautic (the one host name source)"}
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

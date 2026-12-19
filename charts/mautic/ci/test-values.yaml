@@ -1,0 +1,8 @@
+upstream:
+  mautic:
+    siteUrl: https://mautic.example.com
+sso:
+  enabled: true
+  keycloak:
+    url: https://sso.example.com
+    realm: example

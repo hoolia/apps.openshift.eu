@@ -1,0 +1,64 @@
+{{- $sso := .Values.sso }}
+{{- if $sso.enabled }}
+{{- if $sso.keycloak.client.create }}
+{{- $host := include "mautic.host" . }}
+{{- $siteUrl := printf "https://%s" $host }}
+{{- $realm := required "sso.keycloak.realm is required" $sso.keycloak.realm }}
+{{- $realmRef := $sso.keycloak.realmRef }}
+# the SAML service provider client of this Mautic in Keycloak: entity ID
+# https://<host>, assertion consumer service https://<host>/s/saml/login_check,
+# users identified by their email, reconciled by the EDP Keycloak operator
+apiVersion: v1.edp.epam.com/v1
+kind: KeycloakClient
+metadata:
+  name: {{ include "mautic.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+spec:
+  realmRef:
+    kind: {{ $realmRef.kind }}
+    name: {{ default $realm $realmRef.name }}
+  clientId: {{ $siteUrl | quote }}
+  name: {{ printf "Mautic %s" $host | quote }}
+  description: {{ printf "Mautic at %s (SAML single sign-on)" $host | quote }}
+  enabled: true
+  protocol: saml
+  standardFlowEnabled: true
+  webUrl: {{ $siteUrl | quote }}
+  redirectUris:
+  - {{ printf "%s/s/saml/login_check" $siteUrl | quote }}
+  attributes:
+    saml_assertion_consumer_post_url: {{ printf "%s/s/saml/login_check" $siteUrl | quote }}
+    saml_name_id_format: email
+    saml_force_name_id_format: "true"
+    saml.encrypt: "false"
+    saml.assertion.signature: "false"
+    saml.client.signature: "false"
+  protocolMappers:
+  - name: email
+    protocol: saml
+    protocolMapper: saml-user-property-mapper
+    config:
+      user.attribute: email
+      name: email
+      friendly.name: email
+  - name: firstName
+    protocol: saml
+    protocolMapper: saml-user-property-mapper
+    config:
+      user.attribute: firstName
+      name: firstName
+      friendly.name: firstName
+  - name: lastName
+    protocol: saml
+    protocolMapper: saml-user-property-mapper
+    config:
+      user.attribute: lastName
+      name: lastName
+      friendly.name: lastName
+  reconciliationStrategy: full
+{{- end }}
+{{- end }}

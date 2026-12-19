@@ -1,0 +1,177 @@
+# Mautic on OpenShift: web, queue workers, cron jobs, bundled MariaDB and
+# Valkey from the upstream chart, plus this chart's Route, secrets, MCP
+# gateway registration and Keycloak SAML single sign-on.
+
+# ===========================================================================
+# Public address
+# ===========================================================================
+# The public URL is the upstream chart's required mautic.siteUrl and the one
+# host name source of this chart: the Route, the SAML entity ID and the MCP
+# resource all derive from it. Mautic builds links (emails, tracking, OAuth
+# callbacks) from it, so it must be the address users browse to.
+upstream:
+  mautic:
+    # -- Public URL of Mautic, e.g. https://mautic.example.com (required).
+    siteUrl: ""
+
+route:
+  # -- Extra labels on the Route only, for example to pick a router shard.
+  labels: {}
+  # -- Used when the Route carries its own host; the certificate is issued
+  # by cert-manager.
+  annotations:
+    cert-manager.io/issuer-kind: ClusterIssuer
+    cert-manager.io/issuer-name: letsencrypt
+
+# ===========================================================================
+# Secrets
+# ===========================================================================
+secrets:
+  # kubernetes: the chart keeps every generated secret in Secrets of the
+  # release namespace, generated once and kept across upgrades. A value
+  # below, the managed Template or the customer wins over a generated one.
+  # externalSecret: the secrets are written by an ExternalSecret from the
+  # given store, and every item below is required.
+  type: kubernetes
+  # -- Mautic secret_key: it encrypts credentials stored in the database
+  # (integrations, plugins). Changing it loses them. 64 characters.
+  secretKey: ""
+  # -- Password of the local admin account (break-glass login next to SSO).
+  adminPassword: ""
+  # -- RSA private key (PEM) the OAuth 2.1 server signs access tokens with,
+  # and the secret it encrypts codes and refresh tokens with. Set both
+  # together to have the chart write the Secret mautic-oauth-keys itself.
+  # Empty (default): in secrets.type kubernetes a Job generates the key pair
+  # once and keeps it across upgrades; in externalSecret the values come
+  # from the items below.
+  oauthKeys:
+    privateKey: ""
+    encryptionKey: ""
+  # -- Password of the MariaDB user of the bundled MariaDB.
+  mariadbPassword: ""
+  # -- Root password of the bundled MariaDB.
+  mariadbRootPassword: ""
+  # -- Password of Valkey, used while upstream.valkey.enabled.
+  valkeyPassword: ""
+  # -- SMTP DSN of the mail server, e.g.
+  # smtp://user:password@smtp.example.com:587. Empty: mail is not configured
+  # and Mautic keeps it in its own settings.
+  mailerDsn: ""
+  externalSecret:
+    storeKind: ClusterSecretStore
+    storeName: ""
+    refreshInterval: 1h
+    # remote keys whose property login.password holds the value
+    # vault item per value; the value is read from the item's password
+    items:
+      secretKey: mautic-secret-key
+      adminPassword: mautic-admin-password
+      oauthPrivateKey: mautic-oauth-private-key
+      oauthEncryptionKey: mautic-oauth-encryption-key
+      mariadbPassword: mautic-mariadb-password
+      mariadbRootPassword: mautic-mariadb-root-password
+      valkeyPassword: mautic-valkey-password
+      mailerDsn: mautic-mailer-dsn
+
+# ===========================================================================
+# Single sign-on (SAML 2.0 against Keycloak)
+# ===========================================================================
+sso:
+  # The chart creates the SAML client in Keycloak (a KeycloakClient of the
+  # release namespace, reconciled by the EDP Keycloak operator) and fetches
+  # the realm's SAML descriptor into a ConfigMap with a Job that runs at
+  # every sync (helm hook pre-install): the metadata is discovered, never
+  # pasted. Mautic's password login stays for the local admin.
+  enabled: true
+  keycloak:
+    # -- Base URL of the Keycloak, e.g. https://sso.example.com (required
+    # while sso.enabled).
+    url: ""
+    # -- Realm users log in to (required while sso.enabled).
+    realm: ""
+    # realmRef of the KeycloakClient: kind and name of the realm the client
+    # is created in. Empty name: the realm above.
+    realmRef:
+      kind: ClusterKeycloakRealm
+      name: ""
+    client:
+      # -- false: the client is created in Keycloak by hand.
+      create: true
+
+# Role users get on their first SSO login, and the roles Mautic's init
+# container keeps to the declared permissions (matched by name). Declared
+# roles belong to the values; removing one from the list does not delete it.
+upstream:
+  mautic:
+    roles:
+      - name: Marketing
+        description: Campaigns, emails, contacts
+        permissions:
+          lead:leads: [full]
+          lead:lists: [full]
+          email:emails: [full]
+          campaign:campaigns: [full]
+          form:forms: [full]
+          page:pages: [full]
+          asset:assets: [full]
+    saml:
+      enabled: true
+      # IdP metadata: fetched from the Keycloak realm by this chart's Job
+      # into the ConfigMap mautic-saml-metadata.
+      idpMetadataFrom:
+        configMapKeyRef:
+          name: mautic-saml-metadata
+          key: metadata.xml
+      # Keycloak attribute names (the client's protocol mappers publish
+      # these) mapped to Mautic's user fields.
+      attributes:
+        email: email
+        firstname: firstName
+        lastname: lastName
+      defaultRole: Marketing
+    oauth:
+      # OAuth 2.1 authorization server and MCP server at <siteUrl>/mcp for
+      # Claude, ChatGPT and other MCP clients. The consent page is behind
+      # Mautic's own login (password or SSO), so every MCP call runs with
+      # the approving user's Mautic permissions. The keys live in the
+      # Secret mautic-oauth-keys (generated once by the chart's setup Job,
+      # or brought by the values secrets.oauthKeys or the ExternalSecret).
+      enabled: true
+      existingSecret: mautic-oauth-keys
+      # -- Hosts dynamically registered MCP clients may redirect to (https,
+      # subdomains included). localhost and 127.0.0.1 allow desktop clients.
+      # Add the host of the tenant's MCP gateway so agents connect through
+      # it. The MCP gateway registers the server from the annotations of the
+      # upstream Service.
+      redirectHosts: [claude.ai, claude.com, chatgpt.com, chat.openai.com, localhost, 127.0.0.1]
+    admin:
+      existingSecret: mautic-credentials
+      passwordKey: admin-password
+    # Mautic's secret_key (it encrypts credentials stored in the database).
+    existingSecret: mautic-credentials
+  # Bundled MariaDB (single StatefulSet, official image) with the passwords
+  # of this chart's Secret mautic-db. Set enabled false and fill
+  # upstream.externalDatabase to use a database operator or managed service.
+  mariadb:
+    enabled: true
+    auth:
+      existingSecret: mautic-db
+  # Valkey for Mautic's cache and the PHP sessions (logins survive
+  # switching web pods).
+  valkey:
+    enabled: true
+    auth:
+      existingSecret: mautic-credentials
+  # MCP gateway discovery: the server at <siteUrl>/mcp is registered from
+  # the annotations of the upstream Service; the gateway admits callers of
+  # the app's tenant only.
+  service:
+    annotations:
+      agentgateway.dev/mcp-path: /mcp
+      agentgateway.dev/mcp-target-name: mautic
+  # Layout for the console topology view: one group for the Mautic workloads
+  # (web, worker, cron jobs, MariaDB, Valkey) with the product icon.
+  commonLabels:
+    app.kubernetes.io/part-of: mautic
+  commonAnnotations:
+    app.openshift.io/custom-icon: https://avatars.githubusercontent.com/u/5257677?s=200&v=4
