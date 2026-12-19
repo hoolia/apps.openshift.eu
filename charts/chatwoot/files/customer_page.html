@@ -75,7 +75,7 @@ header .staff { color: var(--muted); font-size: 12px; }
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (h) {
       store(LOGIN_STATE, JSON.stringify({ state: state, verifier: verifier }));
       var url = L.authorize + (L.authorize.indexOf("?") < 0 ? "?" : "&") + "client_id=" + encodeURIComponent(L.clientId) +
-        "&response_type=code&scope=openid%20email%20profile&redirect_uri=" + encodeURIComponent(CALLBACK) +
+        "&response_type=code&scope=" + encodeURIComponent(L.scope || "openid email profile") + "&redirect_uri=" + encodeURIComponent(CALLBACK) +
         "&state=" + state + "&code_challenge=" + b64url(h) + "&code_challenge_method=S256";
       if (silent) { location.replace(url + "&prompt=none"); } else { location.href = url; }
     });
@@ -105,6 +105,27 @@ header .staff { color: var(--muted); font-size: 12px; }
       window.$chatwoot.setUser(who.identifier, { email: who.email, name: who.name, identifier_hash: who.identifier_hash });
     }
   }
+  // the agent bridge's token relay (same host): each access token goes there, refreshed in
+  // memory while the page is open, so the agent's tools run as this customer
+  var refreshTimer = null;
+  function relay(t) {
+    if (!L || !L.relay || !t || !t.access_token) { return; }
+    fetch(L.relay, { method: "POST", credentials: "omit", headers: { "Authorization": "Bearer " + t.access_token } }).catch(function () {});
+    clearTimeout(refreshTimer);
+    if (!t.refresh_token) { return; }
+    refreshTimer = setTimeout(function () {
+      fetch(L.token, { method: "POST", credentials: "omit",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", client_id: L.clientId, refresh_token: t.refresh_token }) })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (n) {
+          if (n && n.access_token) { relay(n); return; }
+          // the session ended: the bridge forgets the last token
+          fetch(L.relay, { method: "DELETE", credentials: "omit", headers: { "Authorization": "Bearer " + t.access_token } }).catch(function () {});
+        })
+        .catch(function () {});
+    }, Math.max(30, (t.expires_in || 300) - 30) * 1000);
+  }
   function start() {
     show();
     window.chatwootSettings = { hideMessageBubble: true, showPopoutButton: false, position: "right", type: "standard" };
@@ -127,7 +148,7 @@ header .staff { color: var(--muted); font-size: 12px; }
   var callback = !!(q.get("code") || q.get("error"));
   var crypto_ok = !!(window.crypto && crypto.subtle);
   if (L && callback && pending && q.get("state") === pending.state) {
-    // back from the provider: exchange the code once, never keep the token
+    // back from the provider: exchange the code once; the token stays in memory for the relay
     store(LOGIN_STATE, null);
     history.replaceState(null, "", "/");
     if (!q.get("code")) { start(); return; }
@@ -137,6 +158,7 @@ header .staff { color: var(--muted); font-size: 12px; }
         redirect_uri: CALLBACK, code_verifier: pending.verifier }) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (t) {
+        relay(t);
         return t && t.access_token ? fetch(L.identity, { method: "POST", credentials: "omit", headers: { "Authorization": "Bearer " + t.access_token } }) : null;
       })
       .then(function (r) { return r && r.ok ? r.json() : null; })

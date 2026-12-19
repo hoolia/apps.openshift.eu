@@ -248,6 +248,9 @@ sso:
       login:
         issuerUrl: ""
         clientId: ""
+        # extra scopes the login asks, for the token the page relays to the agent bridge
+        # with agentBot.tokenRelay.enabled (the chat agent's and its MCP servers' audiences)
+        scopes: []
 
 # the login bridge next to oauth2-proxy, with sso.enabled
 loginBridge:
