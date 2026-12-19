@@ -1,4 +1,4 @@
-"""Prometheus exporter for GitLab API data: merges, branch protection, pipelines.
+"""Prometheus exporter for GitLab API data: merges, branch protection, pipelines, waiting jobs, review verdicts.
 
 Reads the GitLab API with a read-only token (Reporter, read_api) and serves the
 metrics of its last collection on /metrics. Python standard library only.
@@ -19,8 +19,12 @@ AI_CHECKS = ("ai-review/claude", "ai-review/codex")
 GATE = "confidence-gate"
 # the gate scores a head within minutes of both AI verdicts; dormant merge requests are left alone
 UNSCORED_AFTER = timedelta(hours=2)
+# the hub reviews a new head within minutes; an hour without both verdicts is a stuck review
+VERDICT_AFTER = timedelta(hours=1)
+UNAVAILABLE = "VERDICT: unavailable"
 DORMANT = timedelta(days=14)
 FINAL = ("success", "failed", "canceled")
+WAITING = ("pending", "waiting_for_resource")
 
 
 def parse_time(value):
@@ -35,7 +39,7 @@ class Api:
         self.token = token
 
     def get(self, path, **query):
-        url = self.url + path + ("?" + urllib.parse.urlencode(query) if query else "")
+        url = self.url + path + ("?" + urllib.parse.urlencode(query, doseq=True) if query else "")
         request = urllib.request.Request(url, headers={"PRIVATE-TOKEN": self.token})
         # the scheme is checked in __init__
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310
@@ -139,15 +143,53 @@ def waits_for_gate(statuses, now):
     return now - done > UNSCORED_AFTER
 
 
+def lacks_verdict(statuses, since, now):
+    """A head that has gone VERDICT_AFTER without both AI verdicts, or with an unavailable one."""
+    names = {s["name"]: s for s in statuses}
+    ai = [names[n] for n in AI_CHECKS if n in names and names[n].get("status") in FINAL]
+    if any((s.get("description") or "").startswith(UNAVAILABLE) for s in ai):
+        return True
+    return len(ai) < len(AI_CHECKS) and since is not None and now - since > VERDICT_AFTER
+
+
+def head_since(api, pid, sha, statuses):
+    """When the head arrived: its first status, else its commit time."""
+    times = [parse_time(s.get("created_at")) for s in statuses if s.get("created_at")]
+    if times:
+        return min(times)
+    commit, _ = api.get(f"/projects/{pid}/repository/commits/{sha}")
+    return parse_time(commit.get("committed_date") or commit.get("created_at"))
+
+
 def unscored(api, pid, labels, metrics, now):
-    count = 0
-    for mr in api.pages(f"/projects/{pid}/merge_requests", state="opened", wip="no"):
+    count, heads = 0, []
+    for mr in api.pages(f"/projects/{pid}/merge_requests", state="opened"):
         if now - (parse_time(mr.get("updated_at")) or now) > DORMANT:
             continue
         statuses, _ = api.get(f"/projects/{pid}/repository/commits/{mr['sha']}/statuses", all="true", per_page=100)
-        count += int(waits_for_gate(statuses, now))
+        if not mr.get("draft"):
+            count += int(waits_for_gate(statuses, now))
+        heads.append((mr, statuses))
     metrics.add("gitlab_merge_requests_unscored",
                 "Open merge requests with both AI verdicts for over 2 hours and no confidence-gate status", labels, count)
+    # a project counts as reviewed once any open head carries an AI status; others have no hub
+    reviewed = any(s["name"] in AI_CHECKS for _, statuses in heads for s in statuses)
+    stuck = sum(int(lacks_verdict(statuses, head_since(api, pid, mr["sha"], statuses), now))
+                for mr, statuses in heads) if reviewed else 0  # fmt: skip
+    metrics.add("gitlab_merge_requests_without_verdict",
+                "Open merge requests whose head has gone 1 hour without both AI verdicts, or has an unavailable one",
+                labels, stuck)
+
+
+def waiting_jobs(api, pid, labels, metrics, now):
+    jobs = api.pages(f"/projects/{pid}/jobs", **{"scope[]": list(WAITING)})
+    for status in WAITING:
+        metrics.add("gitlab_jobs_waiting", "CI jobs that wait for a runner or a resource group",
+                    dict(labels, status=status), sum(1 for j in jobs if j.get("status") == status))
+    ages = [j["queued_duration"] if isinstance(j.get("queued_duration"), (int, float))
+            else (now - parse_time(j["created_at"])).total_seconds() for j in jobs if j.get("created_at")]  # fmt: skip
+    metrics.add("gitlab_jobs_oldest_waiting_seconds", "Seconds the oldest waiting CI job has waited, 0 when none",
+                labels, int(max(ages, default=0)))
 
 
 def collect_project(api, project, base, metrics, now, merge_days):
@@ -160,6 +202,7 @@ def collect_project(api, project, base, metrics, now, merge_days):
         default_branch_pipeline(api, pid, labels, metrics, default)
     schedules(api, pid, labels, metrics)
     unscored(api, pid, labels, metrics, now)
+    waiting_jobs(api, pid, labels, metrics, now)
 
 
 def collect(api, instance, merge_days, now=None):

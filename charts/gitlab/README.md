@@ -40,7 +40,7 @@ about ten minutes. Log in as `root` with:
 | `dataAnnotations` | empty | Annotations on `GitLab`, the database `Cluster`, the cache volume and the bucket claim. |
 | `mcp.annotations` | MCP path and target name | Annotations on the GitLab Service for MCP gateways that discover MCP servers (GitLab serves MCP at `/api/v4/mcp`). |
 | `mcp.labels` | empty | Labels on the GitLab Service, for example the one a tenant-wide MCP endpoint selects. |
-| `apiExporter.enabled` | `false` | Prometheus metrics from the GitLab API: every merge of the last `apiExporter.mergeDays` days with author and merger (`gitlab_merges`, `self_merged="false"` when someone else merged), branch protection, default branch pipelines, pipeline schedules. |
+| `apiExporter.enabled` | `false` | Prometheus metrics from the GitLab API: every merge of the last `apiExporter.mergeDays` days with author and merger (`gitlab_merges`, `self_merged="false"` when someone else merged), branch protection, default branch pipelines, pipeline schedules, waiting CI jobs (`gitlab_jobs_waiting`, `gitlab_jobs_oldest_waiting_seconds`) and open merge requests whose head lacks an AI review verdict (`gitlab_merge_requests_without_verdict`). |
 | `secrets.apiExporterToken` | empty | Access token of the exporter: role Reporter, scope `read_api`. With `secrets.type=externalSecret` it is read from the vault item `secrets.externalSecret.apiExporterItem`. |
 
 The default requests add up to about 0.9 CPU and 4.7Gi of memory; the database
