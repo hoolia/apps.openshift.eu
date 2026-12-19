@@ -83,6 +83,16 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: chatwoot-worker
+  {{- if include "wrapper.tokenRelay" . }}
+  # the token relay (/chat-token), through the router
+  - ports:
+    - protocol: TCP
+      port: 8080
+    from:
+    - namespaceSelector:
+        matchLabels:
+          policy-group.network.openshift.io/ingress: ""
+  {{- end }}
   # the bridge reaches Chatwoot, DNS and the agent alone: no other AI endpoint
   egress:
   - ports:

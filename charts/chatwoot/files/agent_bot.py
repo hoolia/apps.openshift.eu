@@ -53,6 +53,19 @@ logged in. The assertion names the verified email or nobody, the conversation an
 database, and expires after A2A_TIMEOUT plus a minute (at most 15 minutes). It never enters
 the agent's text, so nothing a visitor writes can change whom Odoo sees.
 
+With USER_TOKEN_ISSUER every turn carries a person's own access token instead: the token
+relay. The website, where the visitor logged in with single sign-on, posts that visitor's
+access token to POST /chat-token (Authorization: Bearer). The bridge checks signature,
+issuer, expiry, client (USER_TOKEN_CLIENTS), audience (USER_TOKEN_AUDIENCE) and a verified
+email, and keeps it in memory until it expires, bound to that email: a token of another
+subject for the same email is refused (409) while the first one lives. DELETE /chat-token
+forgets it (logout). A turn of a contact Chatwoot verified for that email (hmac_verified)
+then goes to the agent with Authorization: Bearer <that token>; any other turn carries the
+token of the anonymous principal (client credentials of ANON_CLIENT_ID at ANON_TOKEN_URL).
+The agent forwards Authorization on its MCP calls, and the gateway exchanges it for each
+server, so every tool runs as that person, or as the public user. The token never enters
+the agent's text and is never logged. RELAY_ORIGINS (comma-separated) are the origins a
+browser may post from (CORS).
 With PANEL_PORT it serves the agent panel instead or as well, a Chatwoot Dashboard App in
 the conversation sidebar: staff ask the same agent to summarise the conversation, suggest a
 reply or answer a question. It listens on 127.0.0.1 next to oauth2-proxy, so only a request
@@ -197,6 +210,18 @@ class Config:
         self.visitor_database = env.get("VISITOR_DATABASE", "") or self.odoo_database
         if self.visitor_key_file and not self.visitor_database:
             raise ValueError("VISITOR_KEY_FILE needs VISITOR_DATABASE or ODOO_DATABASE")
+        # the token relay: each turn as the person (USER_TOKEN_ISSUER) or the anonymous principal
+        self.user_token_issuer = env.get("USER_TOKEN_ISSUER", "").rstrip("/")
+        self.user_token_clients = [x.strip() for x in env.get("USER_TOKEN_CLIENTS", "").split(",") if x.strip()]
+        self.user_token_audience = env.get("USER_TOKEN_AUDIENCE", "").strip()
+        self.relay_origins = {x.strip().rstrip("/") for x in env.get("RELAY_ORIGINS", "").split(",") if x.strip()}
+        self.anon_token_url = env.get("ANON_TOKEN_URL", "")
+        self.anon_client_id = env.get("ANON_CLIENT_ID", "")
+        self.anon_client_secret_file = env.get("ANON_CLIENT_SECRET_FILE", "")
+        if self.user_token_issuer and not (self.user_token_audience and self.anon_token_url
+                                           and self.anon_client_id and self.anon_client_secret_file):
+            raise ValueError("USER_TOKEN_ISSUER needs USER_TOKEN_AUDIENCE, ANON_TOKEN_URL, ANON_CLIENT_ID "
+                             "and ANON_CLIENT_SECRET_FILE")
         # agent calls at once: bot answers, and drafts with triage, each in a pool of its own
         self.agent_workers = int(env.get("AGENT_WORKERS", "8"))
         self.draft_workers = int(env.get("DRAFT_WORKERS", "4"))
@@ -634,6 +659,9 @@ class Bot:
     def __init__(self, config, credentials=None, records=None, quotations=None):
         self.config = config
         self.credentials = credentials or Credentials(config)
+        # the token relay (USER_TOKEN_ISSUER): turns as the person or the anonymous principal
+        self.user_tokens = UserTokens(config) if config.user_token_issuer else None
+        self.anonymous = AnonymousToken(config) if config.user_token_issuer else None
         self.records = records if records is not None else (
             CustomerRecords(config) if config.identity_records else None)
         self.quotations = quotations if quotations is not None else (
@@ -728,8 +756,13 @@ class Bot:
         return answer_text(result), result.get("contextId") or context_id
 
     def visitor_headers(self, account, conv, email):
-        """Header X-Chat-Visitor for this conversation's turn, or none without the key."""
+        """The identity of this conversation's turn: with the token relay, Authorization with
+        the visitor's relayed token or the anonymous principal's; with the key, header
+        X-Chat-Visitor; else none."""
         c = self.config
+        if self.user_tokens is not None:
+            token = self.user_tokens.get(email) if email else None
+            return {"Authorization": "Bearer " + (token or self.anonymous.get())}
         if not c.visitor_key_file:
             return None
         key = read_file(c.visitor_key_file).encode()
@@ -1861,6 +1894,79 @@ class StaffTokens:
         return claims
 
 
+class UserTokens:
+    """The relayed access tokens of logged-in visitors, by verified email, in memory until
+    they expire. One email holds one subject at a time."""
+
+    def __init__(self, config, checker=None, now=time.time):
+        self.audience = config.user_token_audience
+        self.checker = checker or StaffTokens(config.user_token_issuer, config.user_token_clients, [])
+        self.now = now
+        self.tokens = {}
+        self.lock = threading.Lock()
+
+    def put(self, token):
+        """Keeps a valid token; ValueError for an invalid one, KeyError for a token of another
+        subject while the email's token lives. Returns the email."""
+        claims = self.checker.check(token)
+        aud = claims.get("aud")
+        if self.audience not in (aud if isinstance(aud, list) else [aud]):
+            raise ValueError("other audience")
+        email = str(claims.get("email") or "").strip().lower()
+        if claims.get("email_verified") is not True or not EMAIL.match(email):
+            raise ValueError("no verified email")
+        with self.lock:
+            self.expire()
+            held = self.tokens.get(email)
+            if held and held[0] != claims["sub"]:
+                raise KeyError(email)
+            self.tokens[email] = (claims["sub"], token, float(claims["exp"]))
+        return email
+
+    def forget(self, token):
+        claims = self.checker.check(token)
+        email = str(claims.get("email") or "").strip().lower()
+        with self.lock:
+            if self.tokens.get(email, ("",))[0] == claims.get("sub"):
+                self.tokens.pop(email, None)
+
+    def get(self, email):
+        """The live token of a verified email, or None."""
+        with self.lock:
+            held = self.tokens.get(email or "")
+            if held and held[2] > self.now() + 15:
+                return held[1]
+        return None
+
+    def expire(self):
+        now = self.now()
+        for email in [e for e, held in self.tokens.items() if held[2] <= now]:
+            self.tokens.pop(email, None)
+
+
+class AnonymousToken:
+    """The access token of the anonymous principal (client credentials), renewed before it
+    expires."""
+
+    def __init__(self, config, fetch=None):
+        self.config = config
+        self.fetch = fetch or (lambda url, form: http_json(url, form, form=True, timeout=10))
+        self.lock = threading.Lock()
+        self.cached = ("", 0.0)
+
+    def get(self):
+        c = self.config
+        with self.lock:
+            token, expires = self.cached
+            if not token or time.time() > expires - 60:
+                got = self.fetch(c.anon_token_url, {"grant_type": "client_credentials",
+                                                    "client_id": c.anon_client_id,
+                                                    "client_secret": read_file(c.anon_client_secret_file)})
+                token = got["access_token"]
+                self.cached = (token, time.time() + int(got.get("expires_in", 300)))
+            return token
+
+
 def forward_panel(url, body, token):
     """Hands a panel request to a bridge elsewhere, with the staff member's own token."""
     req = urllib.request.Request(url, data=body, method="POST", headers={
@@ -1941,8 +2047,10 @@ def make_handler(bot, pool, staff=None, drafts=None):
         def log_message(self, *args):
             pass
 
-        def reply(self, status, body=b""):
+        def reply(self, status, body=b"", headers=None):
             self.send_response(status)
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             if body:
                 self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -1971,7 +2079,54 @@ def make_handler(bot, pool, staff=None, drafts=None):
             LOG.info("panel %s: %s", email, body.get("action"))
             self.reply(200, json.dumps({"text": text}).encode())
 
+        def relay_cors(self):
+            """CORS headers for an allowed origin of the token relay; None for any other."""
+            origin = (self.headers.get("Origin") or "").rstrip("/")
+            if not origin:
+                return {}
+            if origin not in bot.config.relay_origins:
+                return None
+            return {"Access-Control-Allow-Origin": origin, "Vary": "Origin",
+                    "Access-Control-Allow-Methods": "POST, DELETE",
+                    "Access-Control-Allow-Headers": "Authorization", "Access-Control-Max-Age": "600"}
+
+        def chat_token(self, method):
+            """POST: keep the bearer token of a logged-in visitor; DELETE: forget it."""
+            cors = self.relay_cors()
+            if cors is None:
+                return self.reply(403)
+            auth = self.headers.get("Authorization") or ""
+            if not auth.startswith("Bearer "):
+                return self.reply(401, headers=cors)
+            try:
+                if method == "DELETE":
+                    bot.user_tokens.forget(auth[7:].strip())
+                else:
+                    email = bot.user_tokens.put(auth[7:].strip())
+                    LOG.info("token relay: token kept for a verified visitor (%s)",
+                             hashlib.sha256(email.encode()).hexdigest()[:12])
+            except KeyError:
+                LOG.warning("token relay refused: another subject holds this email")
+                return self.reply(409, headers=cors)
+            except (ValueError, OSError, urllib.error.URLError) as e:
+                LOG.warning("token relay refused: %s", e)
+                return self.reply(401, headers=cors)
+            self.reply(204, headers=cors)
+
+        def do_OPTIONS(self):
+            if self.path != "/chat-token" or bot.user_tokens is None:
+                return self.reply(404)
+            cors = self.relay_cors()
+            self.reply(204 if cors else 403, headers=cors or {})
+
+        def do_DELETE(self):
+            if self.path != "/chat-token" or bot.user_tokens is None:
+                return self.reply(404)
+            self.chat_token("DELETE")
+
         def do_POST(self):
+            if self.path == "/chat-token" and bot.user_tokens is not None:
+                return self.chat_token("POST")
             served = {"/webhook": bot.config.bot_enabled, "/agent-panel/api": staff is not None,
                       "/draft": drafts is not None}
             if not served.get(self.path):

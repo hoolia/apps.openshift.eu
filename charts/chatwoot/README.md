@@ -418,6 +418,39 @@ sequenceDiagram
 - `sentMessage`, `refusedMessage` and `leadMessage` are checked at start: an unknown
   `{placeholder}` stops the bridge.
 
+#### Token relay
+
+With `agentBot.tokenRelay.enabled` every turn carries an OAuth access token (RFC 6750) of a
+person instead of an assertion of the bridge: the logged-in visitor's own token, or the
+anonymous principal's. Every tool call of the agent then runs as that person.
+
+```mermaid
+sequenceDiagram
+    participant W as Website (logged in)
+    participant B as Agent bridge
+    participant A as Agent
+    participant G as MCP gateway
+    W->>B: POST /chat-token, Authorization: Bearer visitor token
+    B->>B: check signature, issuer, client, audience, verified email
+    B->>A: message/send, Authorization: Bearer visitor token
+    A->>G: tools/call, Authorization forwarded
+    G->>G: tool filter per role, token exchange per server
+```
+
+- The website posts the token of a logged-in visitor to `https://<route.hostname>/chat-token`
+  from one of `agentBot.tokenRelay.origins` (CORS), and `DELETE`s it at logout. The bridge
+  takes tokens of `issuer`, of one of `clients`, with `audience` and a verified email.
+- The token stays in the bridge's memory until it expires, bound to its email; a token of
+  another subject for that email gets 409 while the first lives. It is never logged and
+  never enters the agent's text.
+- A turn of a contact Chatwoot verified for that email (`hmac_verified`) carries the token;
+  any other turn, and a turn after the token expired, carries the token of the anonymous
+  principal: client credentials of `anonymous.clientId` at `anonymous.tokenUrl`, secret in
+  `anonymous.existingSecret`.
+- The agent forwards it with kagent `allowedHeaders: [Authorization]`; the gateway in front
+  of each MCP server decides the tools and the server's credential. It replaces
+  `visitorIdentity` and wins over it when both are on.
+
 #### Visitor identity
 
 With `agentBot.visitorIdentity.enabled` the agent's Odoo calls run as the visitor of the

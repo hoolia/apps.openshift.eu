@@ -210,6 +210,10 @@ identity provider can deliver to or verify, so no login of a person can match it
 {{- if and .Values.agentBot.enabled .Values.agentBot.visitorIdentity.enabled }}true{{ end }}
 {{- end -}}
 
+{{- define "wrapper.tokenRelay" -}}
+{{- if and .Values.agentBot.enabled .Values.agentBot.tokenRelay.enabled }}true{{ end }}
+{{- end -}}
+
 {{/* Non-empty when the bot, the panel or the drafts are on. */}}
 {{- define "wrapper.agentBridge" -}}
 {{- if or .Values.agentBot.enabled .Values.copilotPanel.enabled .Values.draftAgent.enabled }}true{{ end }}

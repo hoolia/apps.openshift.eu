@@ -127,6 +127,24 @@ spec:
         {{- end }}
         {{- end }}
         {{- end }}
+        {{- if include "wrapper.tokenRelay" . }}
+        {{- $r := .Values.agentBot.tokenRelay }}
+        # each turn as the visitor (relayed token) or the anonymous principal
+        - name: USER_TOKEN_ISSUER
+          value: {{ required "agentBot.tokenRelay.issuer is required" $r.issuer | quote }}
+        - name: USER_TOKEN_CLIENTS
+          value: {{ join "," $r.clients | quote }}
+        - name: USER_TOKEN_AUDIENCE
+          value: {{ required "agentBot.tokenRelay.audience is required" $r.audience | quote }}
+        - name: RELAY_ORIGINS
+          value: {{ join "," $r.origins | quote }}
+        - name: ANON_TOKEN_URL
+          value: {{ required "agentBot.tokenRelay.anonymous.tokenUrl is required" $r.anonymous.tokenUrl | quote }}
+        - name: ANON_CLIENT_ID
+          value: {{ required "agentBot.tokenRelay.anonymous.clientId is required" $r.anonymous.clientId | quote }}
+        - name: ANON_CLIENT_SECRET_FILE
+          value: /etc/chatwoot-agent-anonymous/{{ $r.anonymous.key | default "client-secret" }}
+        {{- end }}
         {{- if include "wrapper.visitorIdentity" . }}
         # the visitor as the Odoo user of the agent's MCP calls (header X-Chat-Visitor)
         - name: VISITOR_KEY_FILE
@@ -226,6 +244,11 @@ spec:
           mountPath: /etc/chatwoot-agent-visitor
           readOnly: true
         {{- end }}
+        {{- if include "wrapper.tokenRelay" . }}
+        - name: anonymous
+          mountPath: /etc/chatwoot-agent-anonymous
+          readOnly: true
+        {{- end }}
         {{- if .Values.tenantFacts.enabled }}
         - name: kube
           mountPath: /var/run/secrets/kube
@@ -271,6 +294,12 @@ spec:
       - name: visitor
         secret:
           secretName: chatwoot-agent-visitor
+          defaultMode: 0440
+      {{- end }}
+      {{- if include "wrapper.tokenRelay" . }}
+      - name: anonymous
+        secret:
+          secretName: {{ required "agentBot.tokenRelay.anonymous.existingSecret is required" .Values.agentBot.tokenRelay.anonymous.existingSecret }}
           defaultMode: 0440
       {{- end }}
       {{- if .Values.tenantFacts.enabled }}
@@ -330,6 +359,32 @@ spec:
   host: {{ . }}
   {{- end }}
   path: /
+  to:
+    kind: Service
+    name: chatwoot-agent-bridge
+  port:
+    targetPort: webhook
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}
+{{- if and (include "wrapper.tokenRelay" .) (include "wrapper.bridgeHere" .) }}
+---
+{{- /* the website's way in for the token relay: path /chat-token of Chatwoot's host only */}}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: chatwoot-agent-bridge-token
+  labels:
+    app: chatwoot-agent-bridge
+    app.kubernetes.io/name: chatwoot-agent-bridge
+    app.kubernetes.io/component: route
+    {{- include "chatwoot.commonLabels" $ | nindent 4 }}
+spec:
+  {{- with .Values.route.hostname }}
+  host: {{ . }}
+  {{- end }}
+  path: /chat-token
   to:
     kind: Service
     name: chatwoot-agent-bridge
