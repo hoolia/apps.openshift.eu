@@ -43,7 +43,15 @@ through `secrets.mailerDsn` (SMTP or a provider bridge DSN).
 Single sign-on creates the SAML client in Keycloak (a `KeycloakClient` of
 the release namespace; set `sso.keycloak.client.create false` to create it
 by hand) and fetches the realm's SAML descriptor with a Job at every sync
-into the ConfigMap `mautic-saml-metadata`. Users get the role
+into the ConfigMap `mautic-saml-metadata`. The chart also provides the
+service provider's signing key pair (the Secret `mautic-saml-sp`, generated
+once by a Job or brought by the values `secrets.samlSpTls` or the
+ExternalSecret; the values and vault items hold the base64 of the PEM, one
+layer more than a plain PEM, because Mautic base64-decodes the value it
+receives): Mautic fails to generate one itself. Keycloak reads the
+assertion consumer service of a request that leaves it out (Mautic's does)
+from the client attribute `saml_assertion_consumer_url_post`, which the
+chart sets. Users get the role
 `upstream.mautic.saml.defaultRole` on their first login; the roles under
 `upstream.mautic.roles` belong to the values. Add a plugin by extending the
 image (append `vendor/package:version` to the image's `image/plugins.txt`

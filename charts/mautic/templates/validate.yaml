@@ -17,3 +17,8 @@
 {{- if and (ne $v.secrets.type "kubernetes") (ne $v.secrets.type "externalSecret") }}
 {{- fail (printf "secrets.type %q is not kubernetes or externalSecret" $v.secrets.type) }}
 {{- end }}
+{{- if and $v.sso.enabled (ne $v.secrets.type "kubernetes") }}
+{{- if or (not (index $v.secrets.externalSecret.items "samlSpCertificate")) (not (index $v.secrets.externalSecret.items "samlSpPrivateKey")) }}
+{{- fail "sso.enabled with secrets.type externalSecret needs secrets.externalSecret.items.samlSpCertificate and samlSpPrivateKey: the vault items hold the base64 of the SAML service provider's PEM certificate and PKCS#1 key" }}
+{{- end }}
+{{- end }}

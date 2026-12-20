@@ -200,4 +200,91 @@ spec:
       - name: keys
         emptyDir: {}
 {{- end }}
+{{- if and .Values.sso.enabled (not .Values.secrets.samlSpTls.certificate) (not .Values.secrets.samlSpTls.privateKey) (eq .Values.secrets.type "kubernetes") }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-saml-sp-cert
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mautic
+        app.kubernetes.io/component: sso
+        {{- include "mautic.commonLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}-sso-setup
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: generate
+        image: alpine/openssl:3.5.10
+        imagePullPolicy: IfNotPresent
+        command: [sh, -ec]
+        args:
+        - |
+          openssl req -x509 -newkey rsa:3072 -nodes -days 3650 \
+            -subj "/CN=mautic-saml-sp" -keyout /keys/sp.key -out /keys/sp.crt
+          openssl rsa -in /keys/sp.key -traditional -out /keys/sp-pkcs1.key
+          base64 /keys/sp-pkcs1.key | tr -d "\n" > /keys/tls.key
+          base64 /keys/sp.crt | tr -d "\n" > /keys/tls.crt
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        volumeMounts:
+        - name: keys
+          mountPath: /keys
+      containers:
+      - name: store
+        image: alpine/kubectl:1.34.0
+        imagePullPolicy: IfNotPresent
+        command: [sh, -ec]
+        args:
+        - |
+          kubectl -n {{ .Release.Namespace }} get secret mautic-saml-sp && exit 0
+          kubectl -n {{ .Release.Namespace }} create secret generic mautic-saml-sp \
+            --from-file=tls.key=/keys/tls.key \
+            --from-file=tls.crt=/keys/tls.crt \
+            --dry-run=client -o yaml | kubectl apply -f -
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        volumeMounts:
+        - name: keys
+          mountPath: /keys
+      volumes:
+      - name: keys
+        emptyDir: {}
+{{- end }}
 {{- end }}
