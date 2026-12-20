@@ -1,6 +1,6 @@
 # server: the ivnvxd/mcp-server-odoo Deployment, acting as odoo.user for every caller.
 # gateway: no Deployment; Odoo's own /mcp (module mcp_server with a bearer door for the
-# caller's token, for example grncloud_mcp_oidc) registered at the gateway, which filters the
+# caller's token, for example an OIDC bearer module) registered at the gateway, which filters the
 # tools per role and exchanges each caller's token for Odoo, so every call runs as the caller
 mode: server
 
