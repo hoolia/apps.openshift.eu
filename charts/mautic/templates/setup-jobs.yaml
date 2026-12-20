@@ -1,16 +1,21 @@
-{{- if .Values.sso.enabled }}
-{{- $url := printf "%s/realms/%s/protocol/saml/descriptor" (trimSuffix "/" (required "sso.keycloak.url is required" .Values.sso.keycloak.url)) .Values.sso.keycloak.realm }}
-{{- $cm := include "mautic.samlMetadataConfigMap" . }}
 {{- $name := include "mautic.fullname" . }}
-# two jobs that run at every sync (helm hook pre-install: Argo CD executes
-# them as its pre-sync step):
-# - fetch the realm's SAML descriptor into the ConfigMap the upstream chart
-#   reads the IdP metadata from, so a rotated IdP certificate is picked up
-#   at the next sync;
-# - create the Secret with the RSA key the OAuth 2.1 server signs access
-#   tokens with, generated once and never rewritten. The chart renders
-#   neither object: the Jobs own their content, and Argo CD manages only
-#   the Jobs.
+{{- $oauthKeys := and .Values.upstream.mautic.oauth.enabled (not .Values.secrets.oauthKeys.privateKey) (not .Values.secrets.oauthKeys.encryptionKey) (eq .Values.secrets.type "kubernetes") }}
+{{- $samlSp := and .Values.sso.enabled (not .Values.secrets.samlSpTls.certificate) (not .Values.secrets.samlSpTls.privateKey) (eq .Values.secrets.type "kubernetes") }}
+{{- if or .Values.sso.enabled $oauthKeys $samlSp }}
+# idempotent setup Jobs that the sync itself runs. None of these may be a
+# Helm hook: Argo CD skips Helm hooks, so a hook Job never runs on the
+# delivery path a managed Template takes.
+# - The saml-metadata Job fetches the realm's SAML descriptor into the
+#   ConfigMap the upstream chart reads the IdP metadata from. It runs once
+#   at the first sync; a rotated IdP certificate needs the completed Job
+#   deleted, so the next sync runs it again.
+# - The oauth-keys Job creates the Secret with the RSA key the OAuth 2.1
+#   server signs access tokens with, generated once and never rewritten:
+#   its store step leaves an existing Secret untouched.
+# - The saml-sp-cert Job creates the Secret with the SAML service provider
+#   signing key pair, the same way.
+# The chart renders neither the ConfigMap nor those Secrets: the Jobs own
+# their content, and Argo CD manages only the Jobs.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -20,9 +25,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: sso
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-delete-policy: before-hook-creation
 automountServiceAccountToken: true
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -34,9 +36,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: sso
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-delete-policy: before-hook-creation
 rules:
 - apiGroups: [""]
   resources: [configmaps, secrets]
@@ -51,9 +50,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: sso
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-delete-policy: before-hook-creation
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -62,6 +58,10 @@ subjects:
 - kind: ServiceAccount
   name: {{ $name }}-sso-setup
   namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if .Values.sso.enabled }}
+{{- $url := printf "%s/realms/%s/protocol/saml/descriptor" (trimSuffix "/" (required "sso.keycloak.url is required" .Values.sso.keycloak.url)) .Values.sso.keycloak.realm }}
+{{- $cm := include "mautic.samlMetadataConfigMap" . }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -72,10 +72,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: sso
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-weight: "5"
-    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -115,7 +111,8 @@ spec:
             memory: 32Mi
           limits:
             memory: 128Mi
-{{- if and .Values.upstream.mautic.oauth.enabled (not .Values.secrets.oauthKeys.privateKey) (not .Values.secrets.oauthKeys.encryptionKey) (eq .Values.secrets.type "kubernetes") }}
+{{- end }}
+{{- if $oauthKeys }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -126,10 +123,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: oauth
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-weight: "5"
-    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -200,7 +193,7 @@ spec:
       - name: keys
         emptyDir: {}
 {{- end }}
-{{- if and .Values.sso.enabled (not .Values.secrets.samlSpTls.certificate) (not .Values.secrets.samlSpTls.privateKey) (eq .Values.secrets.type "kubernetes") }}
+{{- if $samlSp }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -211,10 +204,6 @@ metadata:
     app.kubernetes.io/name: mautic
     app.kubernetes.io/component: sso
     {{- include "mautic.commonLabels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install
-    helm.sh/hook-weight: "5"
-    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -286,5 +275,4 @@ spec:
       volumes:
       - name: keys
         emptyDir: {}
-{{- end }}
 {{- end }}

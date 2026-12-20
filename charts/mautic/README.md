@@ -38,12 +38,17 @@ Secrets: `secrets.type kubernetes` (default) generates every credential
 once and keeps it across upgrades; a value under `secrets.*` wins.
 `secrets.type externalSecret` writes them from the given store, and every
 required `secrets.externalSecret.items.*` name must be set. Mail goes
-through `secrets.mailerDsn` (SMTP or a provider bridge DSN).
+through `secrets.mailerDsn` (SMTP or a provider bridge DSN). Idempotent
+setup Jobs that the sync runs once create what the chart does not render
+itself: the OAuth 2.1 signing key (`Secret mautic-oauth-keys`) whenever a
+value brings none, and, with single sign-on, the IdP metadata
+(`ConfigMap mautic-saml-metadata`) and the service provider key pair.
+Deleting a completed setup Job makes the next sync run it again.
 
 Single sign-on creates the SAML client in Keycloak (a `KeycloakClient` of
 the release namespace; set `sso.keycloak.client.create false` to create it
-by hand) and fetches the realm's SAML descriptor with a Job at every sync
-into the ConfigMap `mautic-saml-metadata`. The chart also provides the
+by hand) and fetches the realm's SAML descriptor into the ConfigMap
+`mautic-saml-metadata`. The chart also provides the
 service provider's signing key pair (the Secret `mautic-saml-sp`, generated
 once by a Job or brought by the values `secrets.samlSpTls` or the
 ExternalSecret; the values and vault items hold the base64 of the PEM, one
