@@ -27,6 +27,10 @@ class FakeApi:
             return self.routes.get(path + ":" + query["state"], [])
         return self.get(path)[0]
 
+    def total(self, path, **query):
+        key = path + ":total:" + str(query.get("state") or query.get("source") or "")
+        return self.routes.get(key)
+
 
 def mr(iid, author, merger, merged_at="2026-10-31T10:00:00Z"):
     return {"iid": iid, "target_branch": "main", "merged_at": merged_at, "author": {"username": author},
@@ -73,6 +77,30 @@ class Collect(unittest.TestCase):
     def test_consecutive_failed_schedule_runs_are_counted(self):
         text = exporter.collect(FakeApi(routes()), "gitlab.example.org", 30, NOW)
         self.assertTrue(lines(text, "gitlab_pipeline_schedule_failed_in_row")[0].endswith(" 2"))
+
+    def test_merge_request_and_pipeline_totals_with_per_run_durations(self):
+        pipeline = {"id": 7, "status": "success", "duration": 120.6, "source": "push", "ref": "main"}
+        api = FakeApi(routes(**{
+            "/projects/20/merge_requests:total:all": 9, "/projects/20/merge_requests:total:merged": 4,
+            "/projects/20/pipelines:total:push": 40, "/projects/20/pipelines:total:schedule": 3,
+            "/projects/20/pipelines": [pipeline, dict(pipeline, id=8, status="failed", duration=30.0),
+                                       dict(pipeline, id=9, status="running", duration=None)],
+        }))  # fmt: skip
+        text = exporter.collect(api, "gitlab.example.org", 30, NOW)
+        self.assertTrue(lines(text, "gitlab_merge_requests_total")[0].endswith(" 9"))
+        self.assertTrue(lines(text, "gitlab_merges_total")[0].endswith(" 4"))
+        self.assertEqual(len(lines(text, "gitlab_pipelines_total")), 2)
+        self.assertIn('source="push"', lines(text, "gitlab_pipelines_total")[0])
+        durations = lines(text, "gitlab_pipeline_duration_seconds")
+        self.assertEqual(len(durations), 2)
+        self.assertIn('id="7"', durations[0])
+        self.assertTrue(durations[0].endswith(" 120"))
+        self.assertTrue(durations[1].endswith(" 30"))
+
+    def test_a_project_without_totals_headers_emits_no_counter_series(self):
+        text = exporter.collect(FakeApi(routes()), "gitlab.example.org", 30, NOW)
+        self.assertEqual(lines(text, "gitlab_merge_requests_total"), [])
+        self.assertEqual(lines(text, "gitlab_pipelines_total"), [])
 
     def test_a_merge_request_with_both_verdicts_and_no_gate_status_is_unscored(self):
         open_mr = {"iid": 9, "sha": "s1", "updated_at": "2026-11-01T08:00:00Z"}

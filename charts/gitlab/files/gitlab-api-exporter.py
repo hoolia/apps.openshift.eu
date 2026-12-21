@@ -1,4 +1,4 @@
-"""Prometheus exporter for GitLab API data: merges, branch protection, pipelines, waiting jobs, review verdicts.
+"""Prometheus exporter for GitLab API data: merge requests, branch protection, pipelines, waiting jobs, review verdicts.
 
 Reads the GitLab API with a read-only token (Reporter, read_api) and serves the
 metrics of its last collection on /metrics. Python standard library only.
@@ -38,12 +38,21 @@ class Api:
         self.url = url.rstrip("/") + "/api/v4"
         self.token = token
 
-    def get(self, path, **query):
+    def _request(self, path, query):
         url = self.url + path + ("?" + urllib.parse.urlencode(query, doseq=True) if query else "")
         request = urllib.request.Request(url, headers={"PRIVATE-TOKEN": self.token})
         # the scheme is checked in __init__
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # nosec B310
+        return urllib.request.urlopen(request, timeout=TIMEOUT)  # nosec B310
+
+    def get(self, path, **query):
+        with self._request(path, query) as response:
             return json.loads(response.read()), response.headers.get("X-Next-Page")
+
+    def total(self, path, **query):
+        """X-Total of a paginated endpoint, read from a one-item request; None when the header is absent."""
+        with self._request(path, dict(query, per_page=1)) as response:
+            total = response.headers.get("X-Total")
+        return int(total) if total else None
 
     def pages(self, path, **query):
         page, items = "1", []
@@ -76,8 +85,7 @@ class Metrics:
         return "\n".join(out) + "\n"
 
 
-def merges(api, pid, labels, metrics, now, merge_days):
-    cutoff = now - timedelta(days=merge_days)
+def merges(api, pid, labels, metrics, cutoff):
     for mr in api.pages(f"/projects/{pid}/merge_requests", state="merged", updated_after=cutoff.isoformat()):
         merged_at = parse_time(mr.get("merged_at"))
         if merged_at is None or merged_at < cutoff:
@@ -87,6 +95,39 @@ def merges(api, pid, labels, metrics, now, merge_days):
         metrics.add("gitlab_merges", "Merge time of a merge request merged in the lookback window, by author and merger",
                     dict(labels, branch=mr.get("target_branch", ""), iid=mr["iid"], author=author, merger=merger,
                          self_merged=str(author == merger).lower()), int(merged_at.timestamp()))
+
+
+def merge_request_totals(api, pid, labels, metrics):
+    created = api.total(f"/projects/{pid}/merge_requests", state="all")
+    if created is not None:
+        metrics.add("gitlab_merge_requests_total", "All-time number of merge requests created in the project",
+                    labels, created)
+    merged = api.total(f"/projects/{pid}/merge_requests", state="merged")
+    if merged is not None:
+        metrics.add("gitlab_merges_total", "All-time number of merge requests merged in the project", labels, merged)
+
+
+# sources the pipelines endpoint reports; a run with another source is not in the totals
+SOURCES = ("push", "merge_request_event", "schedule", "web", "api", "trigger", "external",
+           "pipeline", "external_pull_request_event")
+
+
+def pipeline_totals(api, pid, labels, metrics):
+    for source in SOURCES:
+        runs = api.total(f"/projects/{pid}/pipelines", source=source)
+        if runs:
+            metrics.add("gitlab_pipelines_total", "All-time number of pipeline runs triggered by the source",
+                        dict(labels, source=source), runs)
+
+
+def pipeline_durations(api, pid, labels, metrics, cutoff):
+    for pipeline in api.pages(f"/projects/{pid}/pipelines", updated_after=cutoff.isoformat()):
+        if pipeline.get("status") not in FINAL or pipeline.get("duration") is None:
+            continue
+        metrics.add("gitlab_pipeline_duration_seconds", "Duration of a pipeline finished in the lookback window",
+                    dict(labels, source=pipeline.get("source") or "", ref=pipeline.get("ref") or "",
+                         status=pipeline["status"], id=pipeline["id"]),  # fmt: skip
+                    int(pipeline["duration"]))
 
 
 def protection(api, pid, labels, metrics, default):
@@ -198,10 +239,14 @@ def collect_project(api, project, base, metrics, now, merge_days):
     pid, repository = project["id"], project["path_with_namespace"]
     labels = dict(base, tenant=repository.split("/", 1)[0], repository=repository)
     default = project.get("default_branch")
-    merges(api, pid, labels, metrics, now, merge_days)
+    cutoff = now - timedelta(days=merge_days)
+    merges(api, pid, labels, metrics, cutoff)
+    merge_request_totals(api, pid, labels, metrics)
     protection(api, pid, labels, metrics, default)
     if default:
         default_branch_pipeline(api, pid, labels, metrics, default)
+    pipeline_totals(api, pid, labels, metrics)
+    pipeline_durations(api, pid, labels, metrics, cutoff)
     schedules(api, pid, labels, metrics)
     unscored(api, pid, labels, metrics, now)
     waiting_jobs(api, pid, labels, metrics, now)

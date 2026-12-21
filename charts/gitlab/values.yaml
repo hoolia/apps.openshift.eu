@@ -110,13 +110,14 @@ route:
     cert-manager.io/issuer-name: letsencrypt
 
 apiExporter:
-  # merges with author and merger, branch protection, pipelines and schedules from the
-  # GitLab API, as Prometheus metrics; needs an access token, see secrets.apiExporterToken
+  # merges with author and merger, merge request and pipeline counters, pipeline durations,
+  # branch protection, pipelines and schedules from the GitLab API, as Prometheus metrics;
+  # needs an access token, see secrets.apiExporterToken
   enabled: false
   image: python:3.13-bookworm@sha256:073ffebb96ae4d0ed73ccad59f08c47bd84af8a79f5258130f8458ac50ad9ff4
   # label gitlab_instance of every metric; empty: route.hostname
   instance: ""
-  # merges of this many days are exported
+  # merges and pipeline durations of this many days are exported
   mergeDays: 30
   intervalSeconds: 300
   # a PodMonitor for the Prometheus of the platform's user workload monitoring
