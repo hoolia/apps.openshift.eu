@@ -139,6 +139,8 @@ data:
     {{- end }}
     {{- if .Values.talk.enabled }}
     app spreed
+    # Talk makes these at the first visit; visitors at the same moment overwrite each other's
+    run 30 "Talk signaling keys" php /opt/nextcloud-chart/talk-keys.php
     {{- if not .Values.talk.shared.signaling }}
     set_app_secret spreed signaling_servers signaling-secret "{\"servers\":[{\"server\":\"https://{{ $host }}/talk/signaling/\",\"verify\":true}],\"secret\":\"@SECRET@\"}"
     {{- end }}
@@ -245,6 +247,14 @@ data:
     echo "setup: shared Talk servers set"
     {{- end }}
     rm -f "$failed"
+  # talk-keys.php: Talk makes its token keys and its guest ticket secret where they are missing
+  talk-keys.php: |
+    <?php
+    require '/var/www/html/lib/base.php';
+    \OCP\Server::get(\OCP\App\IAppManager::class)->loadApp('spreed');
+    $talk = \OCP\Server::get(\OCA\Talk\Config::class);
+    $talk->getSignalingTokenPublicKey();
+    $talk->getSignalingTicket(\OCA\Talk\Config::SIGNALING_TICKET_V1, null);
   # occ-secret.php <secret file> <occ arguments>: occ in this php process, with @SECRET@ in
   # the arguments replaced by the content of the file, so no command line holds the secret
   occ-secret.php: |
