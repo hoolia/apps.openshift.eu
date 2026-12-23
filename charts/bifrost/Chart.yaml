@@ -2,8 +2,8 @@ apiVersion: v2
 name: bifrost
 description: Bifrost LLM gateway with one OpenAI-compatible endpoint for many model providers, virtual keys and budgets
 type: application
-version: 0.1.5
-appVersion: "1.5.16"
+version: 0.2.0
+appVersion: "2.9.2"
 home: https://apps.openshift.eu
 icon: https://raw.githubusercontent.com/maximhq/bifrost/main/ui/public/bifrost-icon.webp
 keywords:
@@ -23,6 +23,6 @@ annotations:
   apps.openshift.eu/vendor: Maxim AI
 dependencies:
 - name: bifrost
-  version: 2.1.23
+  version: 2.1.54
   repository: https://maximhq.github.io/bifrost/helm-charts
   alias: upstream
