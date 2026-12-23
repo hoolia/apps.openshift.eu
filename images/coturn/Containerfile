@@ -32,4 +32,6 @@ LABEL org.opencontainers.image.title="coturn" \
       org.opencontainers.image.licenses="BSD-3-Clause AND LGPL-2.1-or-later" \
       eu.openshift.apps.coturn.revision="32d62f3be6180bd9e870e5d5bb4c047075b4627c"
 USER 1001:1001
+# SIGUSR1 drains: coturn exits once its last allocation ends
+STOPSIGNAL SIGUSR1
 ENTRYPOINT ["/usr/bin/turnserver"]
