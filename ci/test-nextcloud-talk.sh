@@ -215,14 +215,14 @@ render recoff $ON --set talk.recording.enabled=false || { echo "FAIL recoff: ren
 for s in recoff nothing; do
   extract "$s" setup setup.sh | sed -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" > "$T/$s-setup.sh"
 done
-own='{"servers":[{"server":"https://nc.example.org/talk/recording","verify":true}],"secret":"x"}'
+own='{"servers":[{"server":"https://nextcloud.example.org/talk/recording","verify":true}],"secret":"x"}'
 printf '%s\n' "$own" > "$T/recording-servers"
 run recording-off recoff-setup 0
 expect recording-off "config:app:delete spreed recording_servers"
 printf '%s\n' "$own" | sed 's#/#\\/#g' > "$T/recording-servers"
 run recording-off-escaped recoff-setup 0
 expect recording-off-escaped "config:app:delete spreed recording_servers"
-printf '%s\n' "$own" | sed 's#nc.example.org#rec.example.test#' > "$T/recording-servers"
+printf '%s\n' "$own" | sed 's#nextcloud.example.org#rec.example.test#' > "$T/recording-servers"
 run recording-foreign recoff-setup 0
 reject recording-foreign "config:app:delete spreed recording_servers"
 rm -f "$T/recording-servers"
