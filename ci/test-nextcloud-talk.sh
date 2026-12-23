@@ -120,6 +120,8 @@ mkdir -p "$T/bin" "$T/html/config" "$T/secrets/talk-platform"
 cat > "$T/bin/php" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" >> "$T/php.log"
+case "\$*" in *"config:app:get spreed recording_servers") cat "$T/recording-servers" 2>/dev/null;; esac
+exit 0
 EOF
 chmod +x "$T/bin/php"
 for s in script sigonly nothing; do
@@ -207,6 +209,29 @@ marker sigonly 0
 run nothing nothing 0
 reject nothing "config:app:set"
 marker nothing 0
+
+# setup.sh with recording off removes the chart's recording server and no other
+render recoff $ON --set talk.recording.enabled=false || { echo "FAIL recoff: render"; exit 1; }
+for s in recoff nothing; do
+  extract "$s" setup setup.sh | sed -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" > "$T/$s-setup.sh"
+done
+own='{"servers":[{"server":"https://nc.example.org/talk/recording","verify":true}],"secret":"x"}'
+printf '%s\n' "$own" > "$T/recording-servers"
+run recording-off recoff-setup 0
+expect recording-off "config:app:delete spreed recording_servers"
+printf '%s\n' "$own" | sed 's#/#\\/#g' > "$T/recording-servers"
+run recording-off-escaped recoff-setup 0
+expect recording-off-escaped "config:app:delete spreed recording_servers"
+printf '%s\n' "$own" | sed 's#nc.example.org#rec.example.test#' > "$T/recording-servers"
+run recording-foreign recoff-setup 0
+reject recording-foreign "config:app:delete spreed recording_servers"
+rm -f "$T/recording-servers"
+run recording-none recoff-setup 0
+reject recording-none "config:app:delete spreed recording_servers"
+printf '%s\n' "$own" > "$T/recording-servers"
+run recording-on nothing-setup 0
+expect recording-on "config:app:set spreed recording_servers"
+reject recording-on "config:app:delete spreed recording_servers"
 
 # the recorder's start as Kubernetes runs it: command (shared signaling), then the image's
 # start.sh, which writes recording.conf and runs the args
