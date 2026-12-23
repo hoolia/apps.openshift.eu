@@ -2,7 +2,7 @@
 
 `images/coturn/Containerfile` builds [coturn 4.19.2](https://github.com/coturn/coturn/tree/4.19.2)
 from source. The build stage uses UBI 10 standard and the runtime uses UBI 10 minimal,
-both pinned by digest. The build runs `dnf upgrade` and `microdnf update`, so the image
+both referenced by version tag. The build runs `dnf upgrade` and `microdnf update`, so the image
 carries the base's current security updates.
 
 Public UBI repositories supply OpenSSL and libevent 2.1. They do not carry
