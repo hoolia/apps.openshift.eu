@@ -29,6 +29,10 @@ secrets:
 upstream:
   nameOverride: bifrost
   fullnameOverride: bifrost
+  # namespaced install: no cluster-scoped RBAC (Enterprise license check only)
+  rbac:
+    licenseCheck:
+      create: false
   # topology view of the console; on the workload only, not on its pods
   deploymentLabels:
     app: bifrost
@@ -38,7 +42,7 @@ upstream:
   deploymentAnnotations:
     app.openshift.io/vcs-uri: https://github.com/maximhq/bifrost
   image:
-    tag: v1.5.16
+    tag: v2.9.2
   resources:
     requests:
       cpu: 100m
