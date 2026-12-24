@@ -1,0 +1,226 @@
+# The WordPress files: core, wp-config.php, themes, plugins and uploads. The core is copied
+# from the image at the first start. Kept on uninstall: it holds the uploads
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-html
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: storage
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+  - ReadWriteOnce
+  {{- with .Values.persistence.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-apache
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: server
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+data:
+  {{- include "wordpress.apacheConf" . | nindent 2 }}
+{{- if .Values.matomo.enabled }}
+---
+# The Matomo tracker, placed in wp-content/mu-plugins at start when the tracking settings
+# of the project's Matomo are there, and removed when they are not
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-matomo
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: server
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+data:
+  matomo-tracking.php: |
+    {{- .Files.Get "files/matomo-tracking.php" | nindent 4 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: server
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+    app.openshift.io/runtime: php
+  annotations:
+    app.openshift.io/connects-to: '[{"apiVersion":"k8s.mariadb.com/v1alpha1","kind":"MariaDB","name":"{{ .Release.Name }}-db"}]'
+spec:
+  replicas: 1
+  # ReadWriteOnce volume
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: wordpress
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      annotations:
+        checksum/apache: {{ include "wordpress.apacheConf" . | sha256sum }}
+        {{- if .Values.matomo.enabled }}
+        checksum/matomo: {{ .Files.Get "files/matomo-tracking.php" | sha256sum }}
+        {{- end }}
+      labels:
+        app.kubernetes.io/name: wordpress
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: wordpress
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # Tracking follows the Matomo settings found at start: with them the tracker goes
+        # into wp-content/mu-plugins, without them it is removed. Then the image's own
+        # start, which copies WordPress into an empty volume
+        command:
+        - sh
+        - -c
+        - >-
+          p=/var/www/html/wp-content/mu-plugins;
+          if [ -n "${MATOMO_URL:-}" ] && [ -n "${MATOMO_SITE_ID:-}" ] && [ -e /opt/matomo/matomo-tracking.php ]; then
+          mkdir -p "$p" && cp /opt/matomo/matomo-tracking.php "$p/" && echo "Matomo tracking on, site $MATOMO_SITE_ID";
+          else rm -f "$p/matomo-tracking.php"; echo "No Matomo settings, tracking off";
+          fi;
+          exec docker-entrypoint.sh apache2-foreground
+        {{- if .Values.matomo.enabled }}
+        envFrom:
+        - configMapRef:
+            name: {{ include "wordpress.matomoConfigMap" . }}
+            optional: true
+        {{- end }}
+        env:
+        - name: WORDPRESS_DB_HOST
+          value: {{ .Release.Name }}-db
+        - name: WORDPRESS_DB_USER
+          value: wordpress
+        - name: WORDPRESS_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "wordpress.secretName" . }}
+              key: password
+        - name: WORDPRESS_DB_NAME
+          value: wordpress
+        - name: MATOMO_DISABLE_COOKIES
+          value: {{ .Values.matomo.disableCookies | quote }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 20
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "wordpress.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: html
+          mountPath: /var/www/html
+        - name: apache
+          mountPath: /etc/apache2/ports.conf
+          subPath: ports.conf
+          readOnly: true
+        - name: apache
+          mountPath: /etc/apache2/sites-enabled/000-default.conf
+          subPath: 000-default.conf
+          readOnly: true
+        {{- if .Values.matomo.enabled }}
+        - name: matomo
+          mountPath: /opt/matomo
+          readOnly: true
+        {{- end }}
+      volumes:
+      - name: html
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-html
+      - name: apache
+        configMap:
+          name: {{ .Release.Name }}-apache
+      {{- if .Values.matomo.enabled }}
+      - name: matomo
+        configMap:
+          name: {{ .Release.Name }}-matomo
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: server
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+---
+# Named like the release: a Matomo of this project publishes the tracking settings of
+# this host in ConfigMap matomo-site-<this name>
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+    app.kubernetes.io/name: wordpress
+    app.kubernetes.io/component: route
+    {{- include "wordpress.commonLabels" $ | nindent 4 }}
+    {{- with .Values.route.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.route.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.route.hostname }}
+  host: {{ . }}
+  {{- end }}
+  path: /
+  to:
+    kind: Service
+    name: {{ .Release.Name }}
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None

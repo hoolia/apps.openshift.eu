@@ -1,0 +1,104 @@
+route:
+  # hostname of the site; empty: OpenShift assigns one
+  hostname: ""
+  # extra labels of the Route, such as the one that picks a router shard
+  labels: {}
+  # annotations of the Route; the cert-manager ones issue its certificate, add others such
+  # as an external-dns hostname
+  annotations:
+    cert-manager.io/issuer-kind: ClusterIssuer
+    cert-manager.io/issuer-name: letsencrypt
+
+image:
+  # WordPress image with Apache and PHP
+  repository: docker.io/library/wordpress
+  # pinned WordPress version
+  tag: 6.9.1-php8.4-apache
+  # pull policy of the container
+  pullPolicy: IfNotPresent
+
+# CPU and memory of the WordPress container
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# extra labels of the pod template, such as a service mesh opt-out
+podLabels: {}
+
+# further WordPress settings as environment variables, such as WORDPRESS_CONFIG_EXTRA
+extraEnv: []
+
+matomo:
+  # read the tracking settings that a Matomo of this project publishes and turn tracking
+  # on at start; without them the site starts without tracking
+  enabled: true
+  # ConfigMap with MATOMO_URL and MATOMO_SITE_ID; empty: matomo-site-<release name>
+  configMap: ""
+  # track without cookies, so no consent banner is needed for it
+  disableCookies: true
+
+persistence:
+  # size of the volume with the WordPress files, uploads, themes and plugins
+  size: 5Gi
+  # storage class of the volume; empty: the cluster default
+  storageClassName: ""
+
+database:
+  # MariaDB server image
+  image: docker.io/mariadb:11.4.10
+  # size of the database volume
+  size: 5Gi
+  # storage class of the database volume; empty: the cluster default
+  storageClassName: ""
+  # CPU and memory of the database
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  backup:
+    # scheduled logical backup by the MariaDB operator
+    enabled: false
+    # cron schedule of the backup
+    schedule: "0 2 * * *"
+    # how long a backup is kept
+    maxRetention: 168h
+    # size of the backup volume
+    size: 5Gi
+    # storage class of the backup volume; empty: the cluster default
+    storageClassName: ""
+    # CPU and memory of the backup job
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+secrets:
+  # kubernetes: Secret from the values below. externalSecret: from a secret store
+  type: kubernetes
+  # name of an existing Secret with the keys password and root-password; the chart
+  # then renders no Secret of its own
+  existingSecret: ""
+  # password of the database user wordpress; empty: generated once and kept
+  databasePassword: ""
+  # password of the database root user; empty: generated once and kept
+  databaseRootPassword: ""
+  externalSecret:
+    # kind of the secret store
+    storeKind: ClusterSecretStore
+    # name of the secret store; required with type externalSecret
+    storeName: ""
+    # how often the Secret is refreshed from the store
+    refreshInterval: 1h
+    # vault item per key; the value is read from the item's password
+    items:
+      password: wordpress-db
+      root-password: wordpress-db-root
