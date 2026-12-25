@@ -233,6 +233,18 @@ run recording-on nothing-setup 0
 expect recording-on "config:app:set spreed recording_servers"
 reject recording-on "config:app:delete spreed recording_servers"
 
+# Initialize keys between Talk installation and signaling configuration.
+for x in nothing sigonly talkoff; do
+  [ "$x" = talkoff ] && { render talkoff || { echo "FAIL talkoff: render"; exit 1; }; }
+  extract "$x" setup setup.sh | sed -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" \
+    -e "s#sh /opt/nextcloud-chart/talk-shared.sh#sh $T/$x.sh#" > "$T/$x-setup.sh"
+  run "keys $x" "$x-setup" 0
+  if [ "$x" = talkoff ]; then reject "keys $x" "talk-keys.php"; continue; fi
+  order=$(grep -oE 'app:install spreed|talk-keys.php|signaling_servers' "$T/php.log" | uniq | tr '\n' ' ')
+  [ "$order" = "app:install spreed talk-keys.php signaling_servers " ] ||
+    { echo "FAIL keys $x: order is '$order'"; fail=1; }
+done
+
 # the recorder's start as Kubernetes runs it: command (shared signaling), then the image's
 # start.sh, which writes recording.conf and runs the args
 for s in script nothing; do extract "$s" args > "$T/$s-args.sh"; done
