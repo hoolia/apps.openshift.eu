@@ -2,7 +2,7 @@
 
 `images/coturn/Containerfile` builds [coturn 4.19.2](https://github.com/coturn/coturn/tree/4.19.2)
 from source. The build stage uses UBI 10 standard and the runtime uses UBI 10 minimal,
-both pinned by digest. The build runs `dnf upgrade` and `microdnf update`, so the image
+both referenced by version tag. The build runs `dnf upgrade` and `microdnf update`, so the image
 carries the base's current security updates.
 
 Public UBI repositories supply OpenSSL and libevent 2.1. They do not carry
@@ -26,7 +26,13 @@ The entrypoint is `/usr/bin/turnserver`. The image holds no configuration: the
 deployment supplies the configuration file, listener and relay addresses, quotas
 and the shared REST secrets. The default UID is 1001; the deployment may run any UID.
 The image also provides `/bin/sh`, `cat`, `cp` and `sleep` for an init step that
-writes the configuration and for a drain hook.
+writes the configuration.
+
+`STOPSIGNAL SIGUSR1` puts coturn in drain mode when the container stops: it refuses new
+allocations and exits once at most `drain-min-allocations` remain. Set the stop timeout
+(`terminationGracePeriodSeconds` in Kubernetes) to the longest drain you accept. A
+`preStop` hook that waits for coturn to exit always reports a failure, because the hook
+runs in the container that stops.
 
 `VERSION` names the image release. Raise its suffix for an image change without an
 upstream version change. Review the pinned sources separately for advisories: an RPM
