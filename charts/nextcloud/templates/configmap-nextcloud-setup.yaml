@@ -139,7 +139,7 @@ data:
     {{- end }}
     {{- if .Values.talk.enabled }}
     app spreed
-    # Talk makes these at the first visit; visitors at the same moment overwrite each other's
+    # Concurrent first visits can overwrite the signaling keys.
     run 30 "Talk signaling keys" php /opt/nextcloud-chart/talk-keys.php
     {{- if not .Values.talk.shared.signaling }}
     set_app_secret spreed signaling_servers signaling-secret "{\"servers\":[{\"server\":\"https://{{ $host }}/talk/signaling/\",\"verify\":true}],\"secret\":\"@SECRET@\"}"
@@ -152,6 +152,12 @@ data:
     {{- end }}
     {{- if .Values.talk.recording.enabled }}
     set_app_secret spreed recording_servers recording-secret "{\"servers\":[{\"server\":\"https://{{ $host }}/talk/recording\",\"verify\":true}],\"secret\":\"@SECRET@\"}"
+    {{- else }}
+    # recording switched off: only the chart's own server goes
+    if timeout 30 php occ config:app:get spreed recording_servers 2>/dev/null | tr -d '\\' \
+      | grep -qF '{"servers":[{"server":"https://{{ $host }}/talk/recording","verify":true}],'; then
+      run 30 "remove recording server" php occ config:app:delete spreed recording_servers
+    fi
     {{- end }}
     {{- end }}
     timeout -k 5 120 sh /opt/nextcloud-chart/talk-shared.sh || log "shared Talk not set, retried every minute"
@@ -247,7 +253,7 @@ data:
     echo "setup: shared Talk servers set"
     {{- end }}
     rm -f "$failed"
-  # talk-keys.php: Talk makes its token keys and its guest ticket secret where they are missing
+  # Talk generates only missing keys.
   talk-keys.php: |
     <?php
     require '/var/www/html/lib/base.php';
