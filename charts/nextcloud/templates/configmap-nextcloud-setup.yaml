@@ -150,6 +150,12 @@ data:
     {{- end }}
     {{- if .Values.talk.recording.enabled }}
     set_app_secret spreed recording_servers recording-secret "{\"servers\":[{\"server\":\"https://{{ $host }}/talk/recording\",\"verify\":true}],\"secret\":\"@SECRET@\"}"
+    {{- else }}
+    # recording switched off: only the chart's own server goes
+    if timeout 30 php occ config:app:get spreed recording_servers 2>/dev/null | tr -d '\\' \
+      | grep -qF '{"servers":[{"server":"https://{{ $host }}/talk/recording","verify":true}],'; then
+      run 30 "remove recording server" php occ config:app:delete spreed recording_servers
+    fi
     {{- end }}
     {{- end }}
     timeout -k 5 120 sh /opt/nextcloud-chart/talk-shared.sh || log "shared Talk not set, retried every minute"
