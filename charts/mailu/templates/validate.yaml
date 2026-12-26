@@ -4,3 +4,20 @@
 {{- if and $refused $domain (regexMatch (printf "(?i)%s" $refused) $domain) -}}
 {{- fail (printf "mail domain %q is not allowed here: give a domain you own" $domain) -}}
 {{- end -}}
+{{- /* without a host postfix would silently deliver straight to the internet */ -}}
+{{- $smtpRelay := (.Values.global).smtpRelay | default dict -}}
+{{- if and $smtpRelay.enabled (not $smtpRelay.host) -}}
+{{- fail "global.smtpRelay.enabled needs global.smtpRelay.host" -}}
+{{- end -}}
+{{- if and $smtpRelay.enabled .Values.upstream.externalRelay (.Values.upstream.externalRelay).host -}}
+{{- fail "set either global.smtpRelay or upstream.externalRelay.host, not both" -}}
+{{- end -}}
+{{- if and $smtpRelay.enabled .Values.upstream.postfix.overrides -}}
+{{- fail "global.smtpRelay.enabled does not work together with upstream.postfix.overrides: both fill /overrides of postfix" -}}
+{{- end -}}
+{{- if and $smtpRelay.enabled (hasSuffix ".svc" $smtpRelay.host) -}}
+{{- fail "global.smtpRelay.host: postfix uses no DNS search list, give the full name of the Service, for example <service>.<project>.svc.cluster.local" -}}
+{{- end -}}
+{{- if and .Values.dns.enabled $smtpRelay.host (not $smtpRelay.spfHost) (regexMatch "\\.svc(\\.|$)" $smtpRelay.host) -}}
+{{- fail "global.smtpRelay.host is a name inside the cluster: set global.smtpRelay.spfHost to the public name of the relay" -}}
+{{- end -}}

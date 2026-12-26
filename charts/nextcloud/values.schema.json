@@ -368,6 +368,48 @@
           }
         }
       }
+    },
+    "global": {
+      "type": "object",
+      "properties": {
+        "smtpRelay": {
+          "type": "object",
+          "title": "Relay for outgoing mail",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "title": "Send outgoing mail through the relay"
+            },
+            "host": {
+              "type": "string",
+              "title": "Name of the relay"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "tlsLevel": {
+              "type": "string",
+              "enum": [
+                "secure",
+                "encrypt"
+              ],
+              "description": "secure: the certificate of the relay must be valid for its name. encrypt: TLS without that check"
+            },
+            "spfHost": {
+              "type": "string",
+              "title": "Public name of the relay",
+              "description": "Named in the SPF record; empty: the name of the relay"
+            },
+            "caFile": {
+              "type": "string",
+              "title": "Certificate authority of the relay",
+              "description": "File in the postfix pod; empty: the public certificate authorities"
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -45,6 +45,11 @@ Read the webmail address and the password of the first account (`admin@<domain>`
 | `mailService.ports.*` | mail ports on | Ports of that Service. `http` and `https` are off. |
 | `egressService.enabled` | `false` | Second public address, used as the source of outgoing mail. |
 | `egressService.hostname` | empty | Name of that address. Empty: `outbound.<domain>`. With `dns.enabled` it gets an `A` record and the SPF record names it. |
+| `global.smtpRelay.enabled` | `false` | Send all outgoing mail through a relay. See Delivery instructions. |
+| `global.smtpRelay.host`, `global.smtpRelay.port` | empty, `587` | Name and port of the relay. A Service in the cluster by its full name, `<service>.<project>.svc.cluster.local`. |
+| `global.smtpRelay.spfHost` | empty | Name of the relay in the SPF record that `dns.enabled` requests. Empty: `host`. Set it when `host` is a name inside the cluster. |
+| `global.smtpRelay.tlsLevel` | `secure` | `secure` checks the certificate of the relay, `encrypt` does not. |
+| `global.smtpRelay.caFile` | empty | File in the postfix pod with the certificate authority of the relay. Empty: the public ones. |
 | `route.hostname` | empty | Hostname of webmail. Empty: OpenShift assigns one. |
 | `certificate.enabled` | `false` | Request a certificate for `upstream.hostnames` from `certificate.issuerName`. |
 | `monitoring.enabled` | `false` | ServiceMonitors and alert rules. Needs the right to create them. |
@@ -115,6 +120,14 @@ project, the mail domain and the hostname of the mail server.
   `mailu-postfix-egress`, which never shares. It cannot be the address of the mail
   Service: that Service keeps the clients' addresses (`externalTrafficPolicy: Local`), and
   a load balancer shares such an address only between Services that select the same pods.
+- Relay. A platform can offer a relay that sends the mail of your project to the internet.
+  Ask for its name and whether it accepts mail from your project: it trusts the sending
+  address, there is no login. Set `global.smtpRelay.host`, for a relay inside the cluster
+  also `spfHost` and `caFile`, and add `a:<public name of the relay>` to the SPF record
+  yourself if `dns.enabled` is off. Wait until `dig TXT <domain>` shows it, then
+  set `global.smtpRelay.enabled=true`; postfix restarts. DKIM signing stays in this mail
+  server. To go back, set `enabled=false` and leave `host` until the queue is empty. The
+  relay does not touch incoming mail.
 - DNS records. `<mail host>` is the first of `upstream.hostnames`, `<domain>` is
   `upstream.domain`, `<address>` is shown by `oc get service mailu-front-ext`.
 

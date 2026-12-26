@@ -7,6 +7,13 @@
 {{- $spf = replace "v=spf1" (printf "v=spf1 %s" $egress) $spf }}
 {{- end }}
 {{- end }}
+{{- $smtpRelay := (.Values.global).smtpRelay | default dict }}
+{{- with $smtpRelay.spfHost | default $smtpRelay.host }}
+{{- $relay := printf "a:%s" . }}
+{{- if not (has $relay (splitList " " $spf)) }}
+{{- $spf = replace "v=spf1" (printf "v=spf1 %s" $relay) $spf }}
+{{- end }}
+{{- end }}
 # TXT targets carry their own quotes: the DNS provider stores them that way
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
