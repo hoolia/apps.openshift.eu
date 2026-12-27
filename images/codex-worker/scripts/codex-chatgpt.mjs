@@ -299,6 +299,9 @@ async function main() {
       });
       const result = await response.json();
       if (response.ok && Number.isInteger(result.exitCode) && !result.signal) exitCode = result.exitCode;
+      if (exitCode !== 0 && /^[a-z]+(?:-[a-z]+){0,3}(?: [1-5][0-9]{2})?$/.test(result.reason)) {
+        console.error(`Codex CLI failed: ${result.reason}`);
+      }
     } catch {
       // a lost agent connection does not prove that the review stopped
       await idle();
