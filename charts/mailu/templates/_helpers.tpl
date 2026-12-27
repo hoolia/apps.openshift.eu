@@ -13,6 +13,19 @@
 {{- .Values.egressService.hostname | default (printf "outbound.%s" .Values.upstream.domain) -}}
 {{- end -}}
 
+{{/* Next hop of outgoing mail, in postfix notation: the brackets skip the MX lookup. */}}
+{{- define "mailu-wrapper.relayHost" -}}
+{{- $r := .Values.global.smtpRelay -}}
+{{- printf "[%s]:%d" $r.host (int $r.port) -}}
+{{- end -}}
+
+{{/* Line of postfix's TLS policy table for the relay; also called from the upstream chart. */}}
+{{- define "mailu-wrapper.relayTlsPolicy" -}}
+{{- $r := .Values.global.smtpRelay -}}
+{{- include "mailu-wrapper.relayHost" . }} {{ $r.tlsLevel }}
+{{- if and $r.caFile (eq $r.tlsLevel "secure") }} tafile={{ $r.caFile }}{{ end -}}
+{{- end -}}
+
 {{/* Labels that select the pods of one upstream component. */}}
 {{- define "mailu-wrapper.selector" -}}
 app.kubernetes.io/name: {{ .context.Values.upstream.nameOverride }}

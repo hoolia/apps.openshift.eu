@@ -422,7 +422,7 @@ mailu:
     front:
       # a chart upgrade reloads mail-prefix.conf; equals the chart version (templates/validate.yaml)
       podAnnotations:
-        chart-version: 0.21.5
+        chart-version: 0.22.0
       extraVolumes:
       - name: dovecot-override
         configMap:
@@ -583,6 +583,26 @@ mcp-onlyoffice-live:
         network.openshift.io/policy-group: ingress
 
 global:
+  # Outgoing mail through a relay (smarthost) instead of straight to the receiving servers.
+  # The relay must trust the address this mail server sends from: no login is used
+  smtpRelay:
+    # true: every outgoing mail goes to host. Set host first and enable it one mailu.dns.ttl
+    # later: receiving servers must know the relay from the SPF record before it is used
+    enabled: false
+    # name of the relay; a Service in the cluster by its full name, for example
+    # <service>.<project>.svc.cluster.local
+    host: ""
+    port: 587
+    # name whose addresses deliver the mail to the internet: with mailu.dns.enabled the SPF
+    # record gets a:<spfHost>. Empty: host. Set it when host is a name inside the cluster
+    spfHost: ""
+    # TLS towards the relay. secure: the certificate must be valid for host. encrypt: TLS
+    # without that check. Mail to other servers keeps upstream.tls.outboundLevel
+    tlsLevel: secure
+    # certificate authority of the relay, a file in the postfix pod, used with secure.
+    # Empty: the public ones. For a relay with a certificate of the OpenShift service CA:
+    # /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
+    caFile: ""
   # DKIM signing key of the mail server, made by cert-manager; the platform then
   # publishes the DKIM record. Set at install, see the mailu chart.
   dkim:
@@ -632,7 +652,7 @@ nextcloud:
   # a chart upgrade restarts Nextcloud so its start-up setup runs again; equals the chart
   # version (templates/validate.yaml refuses a render where it does not)
   podAnnotations:
-    chart-version: 0.21.5
+    chart-version: 0.22.0
   nextcloud:
     host: nextcloud.example.org
     existingSecret:

@@ -1,0 +1,15 @@
+{{- if ((.Values.global).smtpRelay).enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mailu-wrapper.fullname" . }}-smtp-relay
+  labels:
+    app: {{ include "mailu-wrapper.fullname" $ | quote }}
+    app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
+    app.kubernetes.io/component: config
+    {{- include "mailu.commonLabels" $ | nindent 4 }}
+data:
+  # postfix looks here before DANE and MTA-STS
+  tls_policy.map: |
+    {{ include "mailu-wrapper.relayTlsPolicy" . }}
+{{- end }}

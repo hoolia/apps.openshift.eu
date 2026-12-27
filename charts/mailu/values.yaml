@@ -128,6 +128,26 @@ imapsync:
       memory: 512Mi
 
 global:
+  # Outgoing mail through a relay (smarthost) instead of straight to the receiving servers.
+  # The relay must trust the address this mail server sends from: no login is used
+  smtpRelay:
+    # true: every outgoing mail goes to host. Set host first and enable it one dns.ttl
+    # later: receiving servers must know the relay from the SPF record before it is used
+    enabled: false
+    # name of the relay; a Service in the cluster by its full name, for example
+    # <service>.<project>.svc.cluster.local
+    host: ""
+    port: 587
+    # name whose addresses deliver the mail to the internet: with dns.enabled the SPF
+    # record gets a:<spfHost>. Empty: host. Set it when host is a name inside the cluster
+    spfHost: ""
+    # TLS towards the relay. secure: the certificate must be valid for host. encrypt: TLS
+    # without that check. Mail to other servers keeps upstream.tls.outboundLevel
+    tlsLevel: secure
+    # certificate authority of the relay, a file in the postfix pod, used with secure.
+    # Empty: the public ones. For a relay with a certificate of the OpenShift service CA:
+    # /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
+    caFile: ""
   # DKIM signing key made by cert-manager instead of in the admin interface. The
   # platform publishes its public half as the DKIM record. Switch on at install: a
   # key made in the admin interface earlier is no longer used.
@@ -371,6 +391,16 @@ upstream:
 
   postfix:
     containerSecurityContext: *root
+    # text, not a list: set only with global.smtpRelay.enabled. externalRelay.host of the
+    # upstream chart is not used: it always adds a login with a generated password
+    extraEnvVars: |
+      {{- if ((.Values.global).smtpRelay).enabled }}
+      - name: RELAYHOST
+        value: {{ include "mailu-wrapper.relayHost" . | quote }}
+      # read by nothing: a changed TLS rule restarts postfix, which reads it at start
+      - name: RELAY_TLS_POLICY
+        value: {{ include "mailu-wrapper.relayTlsPolicy" . | quote }}
+      {{- end }}
     updateStrategy:
       type: Recreate
     # outlast a storage stall of the queue volume
@@ -383,14 +413,26 @@ upstream:
       timeoutSeconds: 10
     # postfix keeps master.pid and its lock in /queue/pid: per-pod memory, not the queue
     # volume, so a lock on network storage never outlives a killed postfix (Mailu#4161)
-    extraVolumeMounts:
-    - name: queue-pid
-      mountPath: /queue/pid
-    extraVolumes:
-    - name: queue-pid
-      emptyDir:
-        medium: Memory
-        sizeLimit: 1Mi
+    # text, not a list: the relay's TLS rule is mounted only with global.smtpRelay.enabled
+    extraVolumeMounts: |
+      - name: queue-pid
+        mountPath: /queue/pid
+      {{- if ((.Values.global).smtpRelay).enabled }}
+      - name: smtp-relay
+        mountPath: /overrides/tls_policy.map
+        subPath: tls_policy.map
+        readOnly: true
+      {{- end }}
+    extraVolumes: |
+      - name: queue-pid
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+      {{- if ((.Values.global).smtpRelay).enabled }}
+      - name: smtp-relay
+        configMap:
+          name: {{ include "mailu.names.fullname" . }}-smtp-relay
+      {{- end }}
     resources:
       requests:
         cpu: 50m
