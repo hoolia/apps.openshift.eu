@@ -1,0 +1,61 @@
+{{- if .Values.discovery.enabled }}
+# The discovery container's own identity: it reads Routes and writes ConfigMaps in this
+# project only
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: matomo-discovery
+  labels:
+    app: matomo
+    app.kubernetes.io/name: matomo
+    app.kubernetes.io/component: discovery
+    {{- include "matomo.commonLabels" $ | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: matomo-discovery
+  labels:
+    app: matomo
+    app.kubernetes.io/name: matomo
+    app.kubernetes.io/component: discovery
+    {{- include "matomo.commonLabels" $ | nindent 4 }}
+rules:
+- apiGroups: [route.openshift.io]
+  resources: [routes]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [configmaps]
+  verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: matomo-discovery
+  labels:
+    app: matomo
+    app.kubernetes.io/name: matomo
+    app.kubernetes.io/component: discovery
+    {{- include "matomo.commonLabels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: matomo-discovery
+subjects:
+- kind: ServiceAccount
+  name: matomo-discovery
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: matomo-discovery
+  labels:
+    app: matomo
+    app.kubernetes.io/name: matomo
+    app.kubernetes.io/component: discovery
+    {{- include "matomo.commonLabels" $ | nindent 4 }}
+data:
+  discover.php: |
+    {{- .Files.Get "files/discover.php" | nindent 4 }}
+{{- end }}

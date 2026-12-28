@@ -12,6 +12,16 @@
     },
     "phpMemoryLimit": {"type": "string", "title": "PHP memory limit"},
     "podLabels": {"type": "object"},
+    "discovery": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean", "title": "Track the web sites of this project", "description": "Gives every WordPress host of this project a Matomo site and publishes its tracking settings"},
+        "routeSelector": {"type": "string", "title": "Route label selector"},
+        "interval": {"type": "integer", "minimum": 30, "title": "Seconds between two passes"},
+        "trackerUrl": {"type": "string", "title": "Tracker URL", "description": "Leave empty for the address of this Matomo"},
+        "resources": {"type": "object"}
+      }
+    },
     "extraEnv": {"type": "array"},
     "persistence": {
       "type": "object",

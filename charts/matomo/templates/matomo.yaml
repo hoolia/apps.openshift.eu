@@ -82,6 +82,9 @@ spec:
     metadata:
       annotations:
         checksum/nginx: {{ include "matomo.nginxConf" . | sha256sum }}
+        {{- if .Values.discovery.enabled }}
+        checksum/discovery: {{ .Files.Get "files/discover.php" | sha256sum }}
+        {{- end }}
       labels:
         app.kubernetes.io/name: matomo
         {{- with .Values.podLabels }}
@@ -89,18 +92,23 @@ spec:
         {{- end }}
     spec:
       automountServiceAccountToken: false
+      {{- if .Values.discovery.enabled }}
+      serviceAccountName: matomo-discovery
+      {{- end }}
       containers:
       - name: matomo
         image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         # Copy the code into the empty webroot; the image's own copy fails on the
-        # mount points it may not chmod. A cookieless tracker setting lives in
-        # matomo.js, so rebuild that before serving (fails harmlessly before install)
+        # mount points it may not chmod. The marker is written only after a whole copy,
+        # so a container restarted during the copy copies again. A cookieless tracker
+        # setting lives in matomo.js, so rebuild that before serving (fails harmlessly
+        # before install)
         command:
         - sh
         - -c
         - >-
-          { [ -e matomo.php ] || cp -R /usr/src/matomo/. /var/www/html/; }
+          { [ -e tmp/.code-copied ] || { cp -R /usr/src/matomo/. /var/www/html/ && mkdir -p tmp && touch tmp/.code-copied; }; }
           && { php console custom-matomo-js:update || echo "matomo.js not rebuilt"; }
           && exec /entrypoint.sh php-fpm
         env:
@@ -124,6 +132,12 @@ spec:
         {{- with .Values.extraEnv }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+        # the code copy at start may take minutes on a slow volume
+        startupProbe:
+          tcpSocket:
+            port: 9000
+          periodSeconds: 5
+          failureThreshold: 120
         readinessProbe:
           tcpSocket:
             port: 9000
@@ -131,7 +145,6 @@ spec:
         livenessProbe:
           tcpSocket:
             port: 9000
-          initialDelaySeconds: 30
           periodSeconds: 20
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
@@ -174,6 +187,57 @@ spec:
         - name: nginx
           mountPath: /etc/nginx/conf.d
           readOnly: true
+      {{- if .Values.discovery.enabled }}
+      {{- $d := .Values.discovery }}
+      # Finds the web sites of this project and publishes their tracking settings; see
+      # files/discover.php. Its token is mounted in this container only
+      - name: discovery
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - sh
+        - -c
+        - >-
+          touch /tmp/discovery-started;
+          while true; do
+          [ -e /var/www/html/tmp/.code-copied ] && php /opt/discovery/discover.php;
+          sleep {{ int $d.interval }};
+          done
+        env:
+        - name: ROUTE_SELECTOR
+          value: {{ $d.routeSelector | quote }}
+        - name: TRACKER_URL
+          value: {{ $d.trackerUrl | quote }}
+        - name: MATOMO_ROUTE
+          value: matomo
+        - name: CONFIGMAP_LABELS
+          value: {{ dict "app" "matomo" "app.kubernetes.io/name" "matomo" "app.kubernetes.io/component" "site-config" "app.kubernetes.io/part-of" .Release.Name | toJson | quote }}
+        - name: PHP_MEMORY_LIMIT
+          value: {{ .Values.phpMemoryLimit | quote }}
+        readinessProbe:
+          exec:
+            command: [test, -e, /tmp/discovery-started]
+          periodSeconds: 30
+        resources:
+          {{- toYaml $d.resources | nindent 10 }}
+        securityContext:
+          {{- include "matomo.restricted" . | nindent 10 }}
+        volumeMounts:
+        - name: html
+          mountPath: /var/www/html
+        - name: config
+          mountPath: /var/www/html/config
+          readOnly: true
+        - name: plugins
+          mountPath: /var/www/html/plugins
+          readOnly: true
+        - name: discovery
+          mountPath: /opt/discovery
+          readOnly: true
+        - name: discovery-token
+          mountPath: /var/run/secrets/discovery
+          readOnly: true
+      {{- end }}
       volumes:
       - name: html
         emptyDir: {}
@@ -186,6 +250,27 @@ spec:
       - name: nginx
         configMap:
           name: matomo-nginx
+      {{- if .Values.discovery.enabled }}
+      - name: discovery
+        configMap:
+          name: matomo-discovery
+      - name: discovery-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+              expirationSeconds: 3600
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - key: ca.crt
+                path: ca.crt
+          - downwardAPI:
+              items:
+              - path: namespace
+                fieldRef:
+                  fieldPath: metadata.namespace
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
