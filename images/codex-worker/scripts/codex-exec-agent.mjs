@@ -10,6 +10,30 @@ const runLock = fileURLToPath(new URL("./codex-run-lock.py", import.meta.url));
 const requestId = /^[a-f0-9]{32}$/;
 const credential = /TOKEN|SECRET|PASSWORD|PRIVATE|KUBECONFIG|AUTH_JSON|(^|_)KEY(_|$)/;
 
+// the CLI prints the prompt and upstream answers on stderr too, so only a fixed word for
+// its last error line leaves this process, never the text of the line
+const failures = [
+  [/^stream disconnected before completion/, "stream-disconnected"],
+  [/^Error while reading the server response/, "stream-disconnected"],
+  [/^Connection failed/, "connection-failed"],
+  [/^request timed out/, "request-timed-out"],
+  [/^rate limit exceeded/, "rate-limited"],
+  [/^exceeded retry limit/, "retry-limit"],
+  [/^unexpected status/, "unexpected-status"],
+  [/^Codex ran out of room/, "context-too-large"],
+  [/^Quota exceeded|usage limit/, "usage-limit"],
+  [/^Selected model is at capacity|currently experiencing high demand/, "model-overloaded"],
+];
+
+function failure(stderr) {
+  const line = stderr.replace(/\x1b\[[0-9;]*m/g, "").split("\n")
+    .findLast((text) => text.startsWith("ERROR: "))?.slice("ERROR: ".length);
+  if (line === undefined) return null;
+  const word = failures.find(([pattern]) => pattern.test(line))?.[1] ?? "other-error";
+  const status = /^(?:unexpected status|exceeded retry limit, last status:) ([1-5][0-9]{2})\b/.exec(line)?.[1];
+  return status ? `${word} ${status}` : word;
+}
+
 class AgentError extends Error {
   constructor(kind, status) {
     super(kind);
@@ -85,15 +109,27 @@ async function main() {
       ], {
         cwd: work,
         env: { ...environment, CODEX_HOME: home, HOME: home, TMPDIR: directory },
-        stdio: ["pipe", "ignore", "ignore"], detached: true,
+        stdio: ["pipe", "ignore", "pipe"], detached: true,
       });
+      let stderr = "";
+      child.stderr.setEncoding("utf8");
+      child.stderr.on("data", (data) => { stderr = (stderr + data).slice(-16384); });
       // a review past its deadline ends with its whole process group
       const overdue = setTimeout(() => {
         try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
       }, deadline);
       const completion = new Promise((resolve) => {
         child.once("error", () => resolve({ exitCode: 1, signal: null }));
-        child.once("close", (exitCode, signal) => resolve({ exitCode: exitCode ?? 1, signal }));
+        const end = (exitCode, signal) => {
+          const reason = exitCode === 0 ? null : failure(stderr);
+          resolve({ exitCode: exitCode ?? 1, signal, ...(reason ? { reason } : {}) });
+        };
+        child.once("close", end);
+        // a process that outlives the CLI can hold stderr open: do not wait for it
+        child.once("exit", (exitCode, signal) => setTimeout(() => {
+          child.stderr.destroy();
+          end(exitCode, signal);
+        }, 1000).unref());
       });
       child.stdin.on("error", () => child.stdin.destroy());
       child.stdin.end(Buffer.concat(chunks));

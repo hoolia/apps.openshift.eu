@@ -122,7 +122,8 @@ async function fixture(t, options = {}) {
     ` : `
       review();
       say("MODEL_COMPLETED");
-      process.exit(${options.modelExit ?? 0});
+      ${options.modelError ? `process.stderr.write(${JSON.stringify(options.modelError)});` : ""}
+      process.exitCode = ${options.modelExit ?? 0};
     `}
   `, { mode: 0o700 });
   const executor = processRun(agent, {
@@ -377,4 +378,12 @@ test("recovery gives up on an agent that stays busy", async (t) => {
   const code = await new Promise((resolve) => child.once("close", resolve));
   assert.equal(code, 1);
   assert.match(stderr, /Codex exec agent is unavailable or stayed busy/);
+});
+
+test("a failed CLI leaves a fixed reason and none of its own text", async (t) => {
+  const result = await fixture(t, {
+    modelExit: 1, modelError: "ERROR: stream disconnected before completion: synthetic-private-body\n",
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /^Codex CLI failed: stream-disconnected$/m);
 });

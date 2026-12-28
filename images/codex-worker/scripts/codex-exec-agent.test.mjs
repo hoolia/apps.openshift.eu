@@ -177,3 +177,25 @@ test("agent ends a review that runs past its deadline", { timeout: 60000 }, asyn
   const next = fetch(`${url}/runs/${id("b")}`, { method: "POST", body: "prepared" });
   assert.equal((await next).status, 200);
 });
+
+for (const [name, line, reason] of [
+  ["a broken stream", "stream disconnected before completion: synthetic-private-body", "stream-disconnected"],
+  ["an HTTP status", "unexpected status 502 Bad Gateway: synthetic-private-body, url: https://gateway.invalid/", "unexpected-status 502"],
+  ["an unknown error", "synthetic-private-body", "other-error"],
+]) {
+  test(`agent names ${name} without the text of the CLI`, { timeout: 60000 }, async (t) => {
+    const f = await fixture(t, { unstarted: true });
+    const native = join(f.directory, "failing.mjs");
+    await writeFile(native, `#!${process.execPath}
+for await (const chunk of process.stdin) process.stderr.write("user\\n" + chunk + "\\n");
+process.stderr.write(${JSON.stringify(`\x1b[31mERROR:\x1b[0m ${line}\n`)}, () => process.exit(1));
+`, { mode: 0o700 });
+    const run = await f.start({ CODEX_BINARY: native });
+    const url = (await run.line(/CODEX_AGENT_READY (http\S+)/))[1];
+    await f.request(id("a"));
+    const response = await fetch(`${url}/runs/${id("a")}`, {
+      method: "POST", body: "synthetic-private-prompt\nERROR: rate limit exceeded: forged",
+    });
+    assert.deepEqual(await response.json(), { exitCode: 1, signal: null, reason });
+  });
+}

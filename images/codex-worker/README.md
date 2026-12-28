@@ -27,6 +27,10 @@ The pod runs two containers from this image.
   `codex_worker_reviews_total`, `codex_worker_session_mirror_failures_total`,
   `codex_worker_pending_reviews` and `codex_worker_oldest_review_age_seconds`.
 
+When the CLI fails, the worker log names the kind of its last error and the HTTP status, for
+example `Codex CLI failed: unexpected-status 502`. The text of the CLI is not logged: it can
+hold the prompt or an answer of the gateway.
+
 A review that has started always finishes, also when its client leaves. A request still in
 the queue is dropped when its client has left.
 
