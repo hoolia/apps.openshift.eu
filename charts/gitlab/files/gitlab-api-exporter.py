@@ -7,6 +7,7 @@ metrics of its last collection on /metrics. Python standard library only.
 import json
 import os
 import threading
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -22,6 +23,8 @@ UNSCORED_AFTER = timedelta(hours=2)
 # the hub reviews a new head within minutes; an hour without both verdicts is a stuck review
 VERDICT_AFTER = timedelta(hours=1)
 UNAVAILABLE = "VERDICT: unavailable"
+# the gate names the checks of its own that gave no result, before the next comma
+BROKEN = re.compile(r"gate-broken: ([^,]+)")
 DORMANT = timedelta(days=14)
 FINAL = ("success", "failed", "canceled")
 WAITING = ("pending", "waiting_for_resource")
@@ -205,17 +208,29 @@ def head_since(api, pid, sha, statuses):
     return parse_time(commit.get("committed_date") or commit.get("created_at"))
 
 
+def broken_checks(statuses):
+    """The checks the newest confidence-gate status of a head names as broken."""
+    gate = max((s for s in statuses if s["name"] == GATE), key=lambda s: s.get("id") or 0, default={})
+    found = BROKEN.search(gate.get("description") or "")
+    return set(found.group(1).split()) if found else set()
+
+
 def unscored(api, pid, labels, metrics, now):
-    count, heads = 0, []
+    count, heads, broken = 0, [], {}
     for mr in api.pages(f"/projects/{pid}/merge_requests", state="opened"):
         if now - (parse_time(mr.get("updated_at")) or now) > DORMANT:
             continue
         statuses, _ = api.get(f"/projects/{pid}/repository/commits/{mr['sha']}/statuses", all="true", per_page=100)
         if not mr.get("draft"):
             count += int(waits_for_gate(statuses, now))
+            for check in broken_checks(statuses):
+                broken[check] = broken.get(check, 0) + 1
         heads.append((mr, statuses))
     metrics.add("gitlab_merge_requests_unscored",
                 "Open merge requests with both AI verdicts for over 2 hours and no confidence-gate status", labels, count)
+    for check, number in sorted(broken.items()):
+        metrics.add("gitlab_merge_requests_gate_broken",
+                    "Open merge requests whose confidence-gate status names this check as broken", dict(labels, check=check), number)
     # a project counts as reviewed once any open head carries an AI status; others have no hub
     reviewed = any(s["name"] in AI_CHECKS for _, statuses in heads for s in statuses)
     stuck = sum(int(lacks_verdict(api, pid, mr["sha"], statuses, now)) for mr, statuses in heads) if reviewed else 0

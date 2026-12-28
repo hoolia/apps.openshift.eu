@@ -113,6 +113,25 @@ class Collect(unittest.TestCase):
         api.routes["/projects/20/repository/commits/s1/statuses"] = scored
         self.assertTrue(lines(exporter.collect(api, "gitlab.example.org", 30, NOW), "gitlab_merge_requests_unscored")[0].endswith(" 0"))
 
+    def test_broken_checks_are_counted_per_check_from_the_newest_gate_status(self):
+        heads = [{"iid": n, "sha": f"s{n}", "updated_at": "2026-11-01T11:00:00Z", "draft": n == 4} for n in range(1, 5)]
+
+        def gate(number, text):
+            return {"id": number, "name": "confidence-gate", "status": "success", "description": text}
+
+        broken = "score 60/75, verdict: human review needed, gate-broken: check-a check-b, veto: check-c"
+        api = FakeApi(routes(**{
+            "/projects/20/merge_requests:opened": heads,
+            "/projects/20/repository/commits/s1/statuses": [gate(1, broken)],
+            # the older status named a broken check, the newest does not
+            "/projects/20/repository/commits/s2/statuses": [gate(6, "score 85/75, verdict: merge"), gate(5, broken)],
+            "/projects/20/repository/commits/s3/statuses": [gate(1, "score 70/75, verdict: human review needed, gate-broken: check-a")],
+            # a draft is not scored; its status is of an earlier head state
+            "/projects/20/repository/commits/s4/statuses": [gate(1, broken)],
+        }))  # fmt: skip
+        found = lines(exporter.collect(api, "gitlab.example.org", 30, NOW), "gitlab_merge_requests_gate_broken")
+        self.assertEqual([(ln.split('check="')[1].split('"')[0], ln.rsplit(" ", 1)[1]) for ln in found], [("check-a", "2"), ("check-b", "1")])
+
     def test_a_head_without_both_verdicts_after_an_hour_or_with_an_unavailable_one_is_counted(self):
         heads = [{"iid": 1, "sha": "s1", "updated_at": "2026-11-01T11:00:00Z"},
                  {"iid": 2, "sha": "s2", "updated_at": "2026-11-01T11:00:00Z", "draft": True},
