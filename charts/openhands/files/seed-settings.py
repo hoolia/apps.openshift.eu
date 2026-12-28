@@ -12,6 +12,10 @@ is written into the settings and every OpenHands agent profile once per change
 of its own value. On every start GIT_REPOSITORIES_DIR becomes a workspace parent, whose
 repositories the new-conversation picker lists, and each URL in GIT_REPOSITORIES that is
 not there yet is cloned into it. Always exits 0 so a failed seed never kills the container.
+
+A model name that ends in "-*" (claude-opus-*) is the newest version of that family the
+gateway lists. With --watch the script runs as a sidecar and repeats the model part every
+MODELS_INTERVAL seconds, so a new gateway model needs no pod restart.
 """
 import hashlib
 import json
@@ -37,6 +41,10 @@ CONTEXT_MISSING = False
 # tries and seconds between them while the gateway does not answer
 GATEWAY_TRIES = 30
 GATEWAY_DELAY = 2
+# Claude Code reads these for its model aliases opus, sonnet and haiku
+ALIASES = {"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-*",
+           "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-*",
+           "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-*"}
 MARKER = os.path.join(STATE, ".seeded-" + os.environ.get("SEED_HASH", "none"))
 
 
@@ -189,10 +197,143 @@ def gateway_context(listing: list[dict], share: float, minimum: int) -> dict:
     return limits
 
 
-def preferred_model(llm: dict, conn: dict, preferred: list[str]) -> str | None:
-    """The first model of preferred, by name after the last "/", that the gateway lists."""
-    listed = {m.rsplit("/", 1)[-1]: m for m in gateway_models(llm, conn)}
-    return next((listed[name] for name in preferred if name in listed), None)
+def newest(pattern: str, listed: list[str]) -> str | None:
+    """The listed model that pattern names; "<family>-*" is the family's highest version.
+
+    Only a numeric rest is a version, so claude-opus-* never picks a preview or a
+    variant; a date suffix does not count. Without "/" the pattern matches any vendor."""
+    head, _, name = pattern.rpartition("/")
+    best, best_version = None, None
+    for model in listed:
+        vendor, _, have = model.rpartition("/")
+        if head and vendor != head:
+            continue
+        if not name.endswith("-*"):
+            if have == name:
+                return model
+            continue
+        rest = have[len(name) - 1:] if have.startswith(name[:-1]) else ""
+        if not re.fullmatch(r"\d+([.-]\d+)*", rest):
+            continue
+        version = tuple(int(n) for n in re.split(r"[.-]", rest) if len(n) < 4)
+        if best_version is None or version > best_version:
+            best, best_version = model, version
+    return best
+
+
+def preferred_model(listed: list[str], preferred: list[str]) -> str | None:
+    """The first entry of preferred the gateway lists, as the model it names."""
+    return next((m for m in (newest(p, listed) for p in preferred) if m), None)
+
+
+def read_state(name: str) -> dict:
+    try:
+        with open(os.path.join(STATE, name), encoding="utf-8") as f:
+            have = json.load(f)
+        return have if isinstance(have, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(name: str, value: dict) -> None:
+    os.makedirs(STATE, exist_ok=True)
+    tmp = os.path.join(STATE, name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(value, f)
+    os.replace(tmp, os.path.join(STATE, name))
+
+
+def settled(name: str, before: str | None, listed: list[str]) -> bool:
+    """Whether name may leave the model before: at once while the gateway still lists it,
+    else on the second pass without it, so one incomplete listing downgrades nothing."""
+    gone = read_state(".models-gone")
+    if not before or before in listed:
+        if gone.pop(name, None):
+            write_state(".models-gone", gone)
+        return True
+    if gone.get(name) == before:
+        return True
+    write_state(".models-gone", {**gone, name: before})
+    return False
+
+
+def follow_default(wanted: str | None, listed: list[str]) -> None:
+    """Moves the default to wanted while the user still has the one set here before.
+
+    A profile chosen in the UI stays. The OpenHands agent profiles that name the previous
+    default move along, else a new conversation would keep the old model."""
+    if not wanted:
+        return
+    before = read_state(".followed-model").get("model")
+    if before == wanted or not settled("default", before, listed):
+        return
+    status, listing = request("GET", "/api/profiles")
+    if status != 200:
+        return
+    names = {p.get("model"): p.get("name") for p in (listing or {}).get("profiles", [])}
+    if wanted not in names:
+        return
+    if before is None:
+        # first pass: only a default that already is the wanted one is followed
+        if (listing or {}).get("active_profile") == names[wanted]:
+            write_state(".followed-model", {"model": wanted})
+        return
+    old = names.get(before)
+    if not old or (listing or {}).get("active_profile") != old:
+        return
+    if call("POST", f"/api/profiles/{names[wanted]}/activate") != 200:
+        print(f"seed: default not moved to {names[wanted]}", file=sys.stderr)
+        return
+    status, agents = request("GET", "/api/agent-profiles")
+    for agent in (agents or {}).get("profiles", []):
+        if agent.get("agent_kind") != "openhands" or agent.get("llm_profile_ref") != old:
+            continue
+        status, detail = request("GET", f"/api/agent-profiles/{agent['name']}")
+        body = (detail or {}).get("profile")
+        if not body or call("POST", f"/api/agent-profiles/{agent['name']}",
+                            {**body, "llm_profile_ref": names[wanted]}) not in (200, 201):
+            print(f"seed: agent profile {agent['name']} not moved to {names[wanted]}", file=sys.stderr)
+    write_state(".followed-model", {"model": wanted})
+    print(f"seed: default model {before} -> {wanted}", flush=True)
+
+
+def seed_aliases(listed: list[str], conn: dict) -> None:
+    """The Claude Code aliases as secrets, once per value; a name in SEED_SECRETS wins."""
+    fixed = json.loads(os.environ.get("SEED_SECRETS") or "{}")
+    if os.environ.get("CLAUDE_ALIASES") != "true" or "ANTHROPIC_BASE_URL" not in fixed:
+        return
+    have = read_state(".claude-aliases")
+    now = dict(have)
+    for name, family in ALIASES.items():
+        model = newest(family, listed)
+        if name in fixed or not model:
+            continue
+        # Claude Code sends the gateway's own id, without the LiteLLM provider
+        value = model.removeprefix(conn["provider"] + "/")
+        if have.get(name) == value:
+            continue
+        before = f"{conn['provider']}/{have[name]}" if have.get(name) else None
+        if not settled(name, before, listed):
+            continue
+        if call("PUT", "/api/settings/secrets", {"name": name, "value": value,
+                                                 "description": "set by the chart"}) in (200, 201):
+            now[name] = value
+        else:
+            print(f"seed: secret {name} not written", file=sys.stderr)
+    if now != have:
+        write_state(".claude-aliases", now)
+
+
+def sync_models(llm: dict, conn: dict, listed: list[str], choice: dict) -> None:
+    """Everything that follows the gateway's model list: profiles, default and aliases."""
+    families = [m for m in [choice["model"], *choice["models"]] if m and m.endswith("-*")]
+    default = newest(choice["model"], listed) if choice["model"] else preferred_model(listed, choice["preferred"])
+    wanted = [m for m in [default, *(newest(f, listed) for f in families)] if m]
+    add_gateway_profiles(llm, conn, listed if choice["every"] else list(dict.fromkeys(wanted)))
+    followed = [choice["model"]] if choice["model"] else choice["preferred"]
+    if any(p.endswith("-*") for p in followed):
+        follow_default(default, listed)
+    seed_aliases(listed, conn)
 
 
 def seed_profile_defaults(conn: dict | None) -> None:
@@ -305,8 +446,8 @@ def seed_repositories() -> None:
             print(f"seed: repository {name} not cloned", file=sys.stderr)
 
 
-def add_gateway_profiles(llm: dict, conn: dict) -> None:
-    """Profiles for gateway models that have none yet; existing profiles stay as edited."""
+def add_gateway_profiles(llm: dict, conn: dict, wanted: list[str]) -> None:
+    """Profiles for the wanted models that have none yet; existing profiles stay as edited."""
     status, conns = request("GET", "/api/llm/provider-connections")
     found = [c for c in conns or [] if c.get("display_name") == conn["display_name"]]
     status, listing = request("GET", "/api/profiles")
@@ -315,7 +456,7 @@ def add_gateway_profiles(llm: dict, conn: dict) -> None:
     profiles = (listing or {}).get("profiles", [])
     taken = {p.get("name") for p in profiles}
     known = {p.get("model") for p in profiles}
-    for model in gateway_models(llm, conn):
+    for model in wanted:
         if model in known:
             continue
         # profile names allow letters, digits, dot, dash and underscore only
@@ -332,7 +473,7 @@ def add_gateway_profiles(llm: dict, conn: dict) -> None:
             print(f"seed: profile {name} not written", file=sys.stderr)
 
 
-def main() -> None:
+def main(watch: bool = False) -> None:
     global CONTEXT_MISSING
     for _ in range(120):
         if call("GET", "/alive") == 200:
@@ -355,26 +496,42 @@ def main() -> None:
             CONTEXT_MISSING = True
         else:
             CONTEXT.update(gateway_context(listing, share, minimum))
+    choice = {"model": llm.get("model"), "models": models, "preferred": preferred, "every": every}
+    gateway = bool(conn and llm.get("base_url"))
+    dynamic = gateway and (every or os.environ.get("CLAUDE_ALIASES") == "true" or any(
+        m.endswith("-*") for m in [llm.get("model") or "", *models, *preferred]))
+    if watch:
+        if dynamic:
+            sync_models(llm, conn, gateway_models(llm, conn), choice)
+        return
     seed_repositories()
     seed_condenser()
+    listed = gateway_models(llm, conn) if dynamic or (gateway and preferred) else []
     if os.path.exists(MARKER):
-        if every and conn and llm.get("base_url"):
-            add_gateway_profiles(llm, conn)
+        if dynamic:
+            sync_models(llm, conn, listed, choice)
         seed_profile_defaults(conn)
         repair_agent_llm_refs()
         return
     ok = True
-    if preferred and not llm.get("model") and conn and llm.get("base_url"):
-        llm["model"] = preferred_model(llm, conn, preferred)
+    if gateway and (llm.get("model") or "").endswith("-*"):
+        llm["model"] = newest(llm["model"], listed)
+        if not llm["model"]:
+            llm.pop("model")
+            ok = False
+            print("seed: the gateway lists no model of the family in llm.model", file=sys.stderr)
+    elif preferred and not llm.get("model") and gateway:
+        llm["model"] = preferred_model(listed, preferred)
         if not llm["model"]:
             llm.pop("model")
             print("seed: the gateway lists none of preferredModels", file=sys.stderr)
+    models = [m for m in (newest(m, listed) if m.endswith("-*") else m for m in models) if m]
     if llm and call("PATCH", "/api/settings", {"agent_settings_diff": {"llm": llm}}) != 200:
         ok = False
     if conn and llm.get("base_url") and not seed_connection(llm, conn, models):
         ok = False
-    if every and conn and llm.get("base_url"):
-        add_gateway_profiles(llm, conn)
+    if dynamic:
+        sync_models(llm, conn, listed, choice)
     seed_profile_defaults(conn)
     repair_agent_llm_refs()
     for name, server in json.loads(os.environ.get("SEED_MCP") or "{}").items():
@@ -412,7 +569,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:  # noqa: BLE001
-        print(f"seed: {exc}", file=sys.stderr)
+    WATCH = "--watch" in sys.argv[1:]
+    while True:
+        if WATCH:
+            # the postStart hook did the first pass
+            time.sleep(int(os.environ.get("MODELS_INTERVAL", "3600")))
+        try:
+            main(WATCH)
+        except Exception as exc:  # noqa: BLE001
+            print(f"seed: {exc}", file=sys.stderr, flush=True)
+        if not WATCH:
+            break

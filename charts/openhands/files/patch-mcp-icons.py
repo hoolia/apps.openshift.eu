@@ -21,17 +21,23 @@ ASSETS = sys.argv[1] if len(sys.argv) > 1 else "/opt/agent-canvas/frontend/asset
 PATCHED: list[str] = []
 
 
-def patch(pattern: str, fix, want: int) -> None:
-    files = glob.glob(f"{ASSETS}/{pattern}")
-    if len(files) != 1:
-        sys.exit(f"patch-mcp-icons: {pattern}: {len(files)} files")
-    src = open(files[0]).read()
-    out, count = fix(src)
-    if count != want:
-        sys.exit(f"patch-mcp-icons: {files[0]}: {count} changes, expected {want}")
-    open(files[0], "w").write(out)
-    PATCHED.append(files[0])
-    print(f"patch-mcp-icons: {files[0]}: {count} changes")
+def patch(what: str, fix, want: int) -> None:
+    """fix in the one bundle that has the code: releases move it between bundles."""
+    found = []
+    for path in sorted(glob.glob(f"{ASSETS}/*.js")):
+        with open(path, encoding="utf-8") as f:
+            out, count = fix(f.read())
+        if count:
+            found.append((path, out, count))
+    if len(found) != 1 or found[0][2] != want:
+        sys.exit(f"patch-mcp-icons: {what}: expected {want} changes in one bundle, "
+                 f"found {[(os.path.basename(p), n) for p, _, n in found]}")
+    path, out, count = found[0]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(out)
+    if path not in PATCHED:
+        PATCHED.append(path)
+    print(f"patch-mcp-icons: {what}: {path}: {count} changes")
 
 
 def ref(name: str) -> re.Pattern:
@@ -76,11 +82,14 @@ def rename(patched: list[str]) -> None:
 
 def mapper(src: str):
     # ([id,config])=>...{id:id,type:...,name:id,...}: add icon:config.icon to both shapes
-    m = re.search(r"Object\.entries\(\w+\)\.map\(\(\[(\w+),(\w+)\]\)=>", src)
-    if not m:
-        return src, 0
-    key, conf = m.groups()
-    return re.subn(rf"name:{key},", f"name:{key},icon:{conf}.icon??void 0,", src)
+    for m in re.finditer(r"Object\.entries\(\w+\)\.map\(\(\[(\w+),(\w+)\]\)=>", src):
+        key, conf = m.groups()
+        body = src[m.end():m.end() + 600]
+        if not body.startswith(f"{conf}.transport===`stdio`?"):
+            continue
+        out, count = re.subn(rf"name:{key},", f"name:{key},icon:{conf}.icon??void 0,", body)
+        return src[:m.end()] + out + src[m.end() + 600:], count
+    return src, 0
 
 
 def card(src: str):
@@ -89,12 +98,13 @@ def card(src: str):
     if not m:
         return src, 0
     srv = m.group(1)
-    return re.subn(r"(\(0,\w+\.jsx\)\(\w+,\{entry:)(\w+)(,fallback:)",
-                   rf"\1\2??({srv}.icon?{{name:{srv}.name,logoUrl:{srv}.icon}}:void 0)\3",
-                   src, count=1)
+    out, count = re.subn(r"(\(0,\w+\.jsx\)\(\w+,\{entry:)(\w+)(,fallback:)",
+                         rf"\1\2??({srv}.icon?{{name:{srv}.name,logoUrl:{srv}.icon}}:void 0)\3",
+                         src[m.start():], count=1)
+    return src[:m.start()] + out, count
 
 
 if __name__ == "__main__":
-    patch("mcp-installed-servers-*.js", mapper, 2)
-    patch("mcp-[A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-][A-Za-z0-9_-].js", card, 1)
+    patch("settings mapper", mapper, 2)
+    patch("installed card", card, 1)
     rename(PATCHED)

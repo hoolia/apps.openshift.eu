@@ -251,5 +251,113 @@ class AgentLlmRefs(unittest.TestCase):
         self.assertEqual(api.posted, [])
 
 
+
+class FakeServer:
+    """Profiles, agent profiles and secrets of the agent-server."""
+
+    def __init__(self, active, *models):
+        self.profiles = {m.rsplit("/", 1)[-1]: m for m in models}
+        self.active = active
+        self.agents = {"default": {"name": "default", "agent_kind": "openhands", "llm_profile_ref": active}}
+        self.secrets = {}
+
+    def request(self, method, path, body=None):
+        name = path.rsplit("/", 1)[-1]
+        if path == "/api/llm/provider-connections":
+            return 200, [{"id": "c1", "display_name": "Gateway"}]
+        if path == "/api/profiles":
+            return 200, {"active_profile": self.active,
+                         "profiles": [{"name": n, "model": m} for n, m in self.profiles.items()]}
+        if path == "/api/agent-profiles":
+            return 200, {"profiles": list(self.agents.values())}
+        if path == "/api/settings/secrets":
+            self.secrets[body["name"]] = body["value"]
+            return 200, None
+        if name == "activate":
+            self.active = path.split("/")[-2]
+            return 200, None
+        if path.startswith("/api/agent-profiles/"):
+            if method == "GET":
+                return 200, {"profile": dict(self.agents[name])}
+            self.agents[name] = body
+            return 200, None
+        if method == "POST" and path.startswith("/api/profiles/"):
+            self.profiles[name] = body["llm"]["model"]
+            return 200, None
+        return 404, None
+
+
+class Families(unittest.TestCase):
+    OLD = "openai/claude/claude-opus-5-5"
+    NEW = "openai/claude/claude-opus-5-6"
+
+    def setUp(self):
+        ss.STATE = tempfile.mkdtemp(prefix="state-")
+        ss.DEFAULTS.clear()
+        ss.MODEL_DEFAULTS.clear()
+        ss.CONTEXT.clear()
+        self.api = FakeServer("claude-opus-5-5", self.OLD)
+        ss.request = self.api.request
+        ss.call = lambda method, path, body=None: self.api.request(method, path, body)[0]
+        for name in ("CLAUDE_ALIASES", "SEED_SECRETS"):
+            os.environ.pop(name, None)
+            self.addCleanup(os.environ.pop, name, None)
+        self.choice = {"model": "openai/claude/claude-opus-*", "models": [], "preferred": [], "every": False}
+
+    def sync(self, *listed):
+        ss.sync_models({}, CONN, list(listed), self.choice)
+
+    def test_highest_version_wins(self):
+        listed = ["openai/claude/claude-opus-5", self.NEW, "openai/claude/claude-opus-5-10",
+                  "openai/claude/claude-opus-4-20250514", "openai/claude/claude-opus-6-preview",
+                  "openai/other/claude-opus-9"]
+        self.assertEqual(ss.newest("openai/claude/claude-opus-*", listed), "openai/claude/claude-opus-5-10")
+        self.assertEqual(ss.newest("claude-opus-*", listed), "openai/other/claude-opus-9")
+        self.assertEqual(ss.newest("claude-opus-5-6", listed), self.NEW)
+        self.assertIsNone(ss.newest("claude-fable-*", listed))
+
+    def test_default_and_agent_profile_follow_a_new_version(self):
+        self.sync(self.OLD)
+        self.sync(self.OLD, self.NEW)
+        self.assertEqual(self.api.active, "claude-opus-5-6")
+        self.assertEqual(self.api.agents["default"]["llm_profile_ref"], "claude-opus-5-6")
+
+    def test_choice_in_the_ui_stays(self):
+        self.sync(self.OLD)
+        self.api.profiles["glm"] = "openai/z-ai/glm"
+        self.api.active = "glm"
+        self.sync(self.OLD, self.NEW)
+        self.assertEqual(self.api.active, "glm")
+        self.assertIn("claude-opus-5-6", self.api.profiles)
+
+    def test_one_incomplete_listing_downgrades_nothing(self):
+        self.sync(self.OLD)
+        self.sync(self.OLD, self.NEW)
+        self.sync(self.OLD)
+        self.assertEqual(self.api.active, "claude-opus-5-6")
+        self.sync(self.OLD)
+        self.assertEqual(self.api.active, "claude-opus-5-5")
+
+    def test_empty_listing_changes_nothing(self):
+        self.sync(self.OLD)
+        self.sync()
+        self.sync()
+        self.assertEqual(self.api.active, "claude-opus-5-5")
+
+    def test_aliases_follow_and_a_fixed_name_wins(self):
+        import json
+        os.environ["CLAUDE_ALIASES"] = "true"
+        os.environ["SEED_SECRETS"] = json.dumps({"ANTHROPIC_BASE_URL": "http://127.0.0.1:8099/anthropic",
+                                                 "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude/claude-haiku-4-5"})
+        self.sync(self.OLD, "openai/claude/claude-haiku-5-5")
+        self.assertEqual(self.api.secrets, {"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude/claude-opus-5-5"})
+        self.sync(self.OLD, self.NEW)
+        self.assertEqual(self.api.secrets["ANTHROPIC_DEFAULT_OPUS_MODEL"], "claude/claude-opus-5-6")
+
+    def test_no_aliases_without_a_gateway_for_claude_code(self):
+        os.environ["CLAUDE_ALIASES"] = "true"
+        self.sync(self.OLD)
+        self.assertEqual(self.api.secrets, {})
+
 if __name__ == "__main__":
     unittest.main()

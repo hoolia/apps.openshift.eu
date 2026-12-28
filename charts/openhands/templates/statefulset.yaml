@@ -164,6 +164,8 @@ spec:
           value: "1"
         - name: SEED_LLM
           value: {{ include "openhands.seedLlm" . | quote }}
+        - name: CLAUDE_ALIASES
+          value: {{ .Values.llm.claudeAliases | quote }}
         - name: SEED_MCP
           value: {{ include "openhands.seedMcp" . | quote }}
         - name: SEED_SECRETS
@@ -419,6 +421,43 @@ spec:
         {{- end }}
         resources:
           {{- toYaml $mcp.resources | nindent 10 }}
+        securityContext:
+          {{- include "openhands.containerSecurityContext" . | nindent 10 }}
+      {{- end }}
+      {{- if and .Values.gateway.upstream (int .Values.llm.modelsInterval) }}
+      # new gateway models reach the profiles, the default and the Claude Code aliases
+      - name: model-sync
+        image: {{ .Values.tokenProxy.image }}
+        imagePullPolicy: IfNotPresent
+        command:
+        - python3
+        - /app/seed-settings.py
+        - --watch
+        env:
+        - name: HOME
+          value: /home/openhands
+        - name: LOCAL_BACKEND_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-session-api-key
+              key: value
+        - name: SEED_LLM
+          value: {{ include "openhands.seedLlm" . | quote }}
+        - name: SEED_SECRETS
+          value: {{ toJson .Values.agentSecrets | quote }}
+        - name: CLAUDE_ALIASES
+          value: {{ .Values.llm.claudeAliases | quote }}
+        - name: MODELS_INTERVAL
+          value: {{ int .Values.llm.modelsInterval | quote }}
+        volumeMounts:
+        - name: scripts
+          mountPath: /app
+          readOnly: true
+        - name: data
+          mountPath: /home/openhands/.openhands
+          subPath: openhands
+        resources:
+          {{- toYaml .Values.llm.modelSync.resources | nindent 10 }}
         securityContext:
           {{- include "openhands.containerSecurityContext" . | nindent 10 }}
       {{- end }}
