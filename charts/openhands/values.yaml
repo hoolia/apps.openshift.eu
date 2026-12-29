@@ -9,9 +9,9 @@ image:
   # when build.enabled is false, else the base of the build
   repository: ghcr.io/openhands/agent-canvas
   # upstream release; the built image is tagged <tag>-<chart version>[-<build.revision>]
-  tag: 1.48.0
+  tag: 1.60.0
   # digest of that release's image index, pulled instead of the tag; empty: the tag
-  digest: sha256:7daae99bf1569bf8a859b96eba969f490c48da87c9108024c96ffdd7865116eb
+  digest: sha256:79aa3f1fc18b0dce1d21f075e57c7530ab8fd790ec9b1d68c5388a9cbdb54d1b
   pullPolicy: IfNotPresent
 
 build:
@@ -175,16 +175,31 @@ llm:
   # further models of the gateway offered under Settings > LLM, same form as model
   models: []
   # true: also a profile for every model the gateway lists at /v1/models, added at
-  # each pod start; profiles that exist are left as they are
+  # each pod start and every modelsInterval; profiles that exist are left as they are
   gatewayModels: true
+  # model, models and preferredModels take "<family>-*" (openai/claude/claude-opus-*):
+  # the newest version of that family the gateway lists. A default set that way moves to
+  # a newer version by itself, until another profile is chosen in the UI
+  # seconds between two reads of the gateway's model list by the sidecar model-sync;
+  # 0: only at pod start
+  modelsInterval: 3600
+  # with ANTHROPIC_BASE_URL in agentSecrets: point Claude Code's aliases opus, sonnet and
+  # haiku at the newest version the gateway lists; an ANTHROPIC_DEFAULT_*_MODEL in
+  # agentSecrets wins
+  claudeAliases: true
+  modelSync:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 96Mi
   # with model empty: the first gateway model whose name (after the last "/") is in
   # this list becomes the default, so the most capable model the gateway serves wins
   preferredModels:
-  - claude-opus-5-5
-  - claude-fable-5-1
-  - claude-opus-5
-  - claude-sonnet-5
-  - claude-sonnet-4-6
+  - claude-opus-*
+  - claude-fable-*
+  - claude-sonnet-*
   # provider connection to gateway.upstream listed under Settings > LLM, holding
   # llm.model and llm.models as profiles. Empty name: no connection
   connection:

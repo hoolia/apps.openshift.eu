@@ -46,6 +46,8 @@ jobs:
       run: python3 -m unittest ci/test_openhands_mcp_sync.py ci/test_openhands_image.py
     - name: Test the Renovate release step
       run: python3 -m unittest ci/test_renovate_release.py
+    - name: Test openhands model seeding
+      run: python3 -m unittest ci/test_openhands_seed_settings.py
     - name: Test openhands editor chat sync
       run: python3 -m unittest ci/test_openhands_vscode_sync.py
     - name: Test opencode-agent UI proxy
