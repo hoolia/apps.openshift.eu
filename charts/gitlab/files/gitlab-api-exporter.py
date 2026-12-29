@@ -26,6 +26,10 @@ UNAVAILABLE = "VERDICT: unavailable"
 # the gate names the checks of its own that gave no result, before the next comma
 BROKEN = re.compile(r"gate-broken: ([^,]+)")
 DORMANT = timedelta(days=14)
+# how long a merge request keeps its last known state while GitLab does not answer
+KEEP = timedelta(hours=1)
+# URLError and HTTPError are OSError
+ERRORS = (OSError, ValueError, KeyError)
 FINAL = ("success", "failed", "canceled")
 WAITING = ("pending", "waiting_for_resource")
 
@@ -123,16 +127,6 @@ def pipeline_totals(api, pid, labels, metrics):
                         dict(labels, source=source), runs)
 
 
-def pipeline_durations(api, pid, labels, metrics, cutoff):
-    for pipeline in api.pages(f"/projects/{pid}/pipelines", updated_after=cutoff.isoformat()):
-        if pipeline.get("status") not in FINAL or pipeline.get("duration") is None:
-            continue
-        metrics.add("gitlab_pipeline_duration_seconds", "Duration of a pipeline finished in the lookback window",
-                    dict(labels, source=pipeline.get("source") or "", ref=pipeline.get("ref") or "",
-                         status=pipeline["status"], id=pipeline["id"]),  # fmt: skip
-                    int(pipeline["duration"]))
-
-
 def protection(api, pid, labels, metrics, default):
     protected = api.pages(f"/projects/{pid}/protected_branches")
     for branch in protected:
@@ -215,28 +209,53 @@ def broken_checks(statuses):
     return set(found.group(1).split()) if found else set()
 
 
-def unscored(api, pid, labels, metrics, now):
-    count, heads, broken = 0, [], {}
-    for mr in api.pages(f"/projects/{pid}/merge_requests", state="opened"):
+def open_heads(api, pid, now, last):
+    """({(iid, sha): (read at, draft, statuses)}, first error) of the open merge requests.
+
+    A failed read keeps what was read there up to KEEP ago.
+    """
+    known = {head: kept for head, kept in last.get(pid, {}).items() if now - kept[0] <= KEEP}
+    try:
+        mrs = api.pages(f"/projects/{pid}/merge_requests", state="opened")
+    except ERRORS as error:
+        return known, error
+    heads, failed = {}, None
+    for mr in mrs:
         if now - (parse_time(mr.get("updated_at")) or now) > DORMANT:
             continue
-        statuses, _ = api.get(f"/projects/{pid}/repository/commits/{mr['sha']}/statuses", all="true", per_page=100)
-        if not mr.get("draft"):
-            count += int(waits_for_gate(statuses, now))
-            for check in broken_checks(statuses):
-                broken[check] = broken.get(check, 0) + 1
-        heads.append((mr, statuses))
+        head = (mr["iid"], mr["sha"])
+        try:
+            statuses, _ = api.get(f"/projects/{pid}/repository/commits/{mr['sha']}/statuses", all="true", per_page=100)
+            heads[head] = (now, bool(mr.get("draft")), statuses)
+        except ERRORS as error:
+            failed = failed or error
+            if head in known:
+                heads[head] = known[head]
+    return heads, failed
+
+
+def unscored(api, pid, labels, metrics, now, last):
+    heads, failed = open_heads(api, pid, now, last)
+    last[pid] = heads
+    if failed and not heads:
+        raise failed
+    ready = [statuses for _, draft, statuses in heads.values() if not draft]
     metrics.add("gitlab_merge_requests_unscored",
-                "Open merge requests with both AI verdicts for over 2 hours and no confidence-gate status", labels, count)
-    for check, number in sorted(broken.items()):
+                "Open merge requests with both AI verdicts for over 2 hours and no confidence-gate status",
+                labels, sum(waits_for_gate(statuses, now) for statuses in ready))
+    broken = [check for statuses in ready for check in broken_checks(statuses)]
+    for check in sorted(set(broken)):
         metrics.add("gitlab_merge_requests_gate_broken",
-                    "Open merge requests whose confidence-gate status names this check as broken", dict(labels, check=check), number)
+                    "Open merge requests whose confidence-gate status names this check as broken",
+                    dict(labels, check=check), broken.count(check))
     # a project counts as reviewed once any open head carries an AI status; others have no hub
-    reviewed = any(s["name"] in AI_CHECKS for _, statuses in heads for s in statuses)
-    stuck = sum(int(lacks_verdict(api, pid, mr["sha"], statuses, now)) for mr, statuses in heads) if reviewed else 0
+    reviewed = any(s["name"] in AI_CHECKS for _, _, statuses in heads.values() for s in statuses)
+    stuck = sum(lacks_verdict(api, pid, sha, statuses, now) for (_, sha), (_, _, statuses) in heads.items()) if reviewed else 0
     metrics.add("gitlab_merge_requests_without_verdict",
                 "Open merge requests whose head has gone 1 hour without both AI verdicts, or has an unavailable one",
                 labels, stuck)
+    if failed:
+        raise failed
 
 
 def waiting_jobs(api, pid, labels, metrics, now):
@@ -250,37 +269,36 @@ def waiting_jobs(api, pid, labels, metrics, now):
                 labels, int(max(ages, default=0)))
 
 
-def collect_project(api, project, base, metrics, now, merge_days):
+def collect_project(api, project, base, metrics, now, merge_days, last):
+    """Every part of one project; returns the errors, so that a failed read loses its own part only."""
     pid, repository = project["id"], project["path_with_namespace"]
     labels = dict(base, tenant=repository.split("/", 1)[0], repository=repository)
     default = project.get("default_branch")
-    cutoff = now - timedelta(days=merge_days)
-    merges(api, pid, labels, metrics, cutoff)
-    merge_request_totals(api, pid, labels, metrics)
-    protection(api, pid, labels, metrics, default)
+    parts = [(unscored, now, last), (merges, now - timedelta(days=merge_days)), (merge_request_totals,),
+             (protection, default), (pipeline_totals,), (schedules,), (waiting_jobs, now)]  # fmt: skip
     if default:
-        default_branch_pipeline(api, pid, labels, metrics, default)
-    pipeline_totals(api, pid, labels, metrics)
-    pipeline_durations(api, pid, labels, metrics, cutoff)
-    schedules(api, pid, labels, metrics)
-    unscored(api, pid, labels, metrics, now)
-    waiting_jobs(api, pid, labels, metrics, now)
+        parts.append((default_branch_pipeline, default))
+    errors = []
+    for part, *args in parts:
+        try:
+            part(api, pid, labels, metrics, *args)
+        except ERRORS as error:
+            errors.append(f"{part.__name__}: {error}")
+    return errors
 
 
-def collect(api, instance, merge_days, now=None):
-    now = now or datetime.now(UTC)
+def collect(api, instance, merge_days, now=None, last=None):
+    """One collection as Prometheus text; last carries the merge request states to the next one."""
+    now, last = now or datetime.now(UTC), {} if last is None else last
     metrics, base, failed = Metrics(), {"gitlab_instance": instance}, 0
     projects = api.pages("/projects", membership="true", archived="false", simple="true")
     for project in projects:
-        try:
-            collect_project(api, project, base, metrics, now, merge_days)
-        # URLError and HTTPError are OSError
-        except (OSError, ValueError, KeyError) as error:
-            # one project must not hide the others
-            failed += 1
+        errors = collect_project(api, project, base, metrics, now, merge_days, last)
+        failed += bool(errors)
+        for error in errors:
             print(f"{project.get('path_with_namespace')}: {error}", flush=True)
     metrics.add("gitlab_api_exporter_projects", "Projects the token reads", base, len(projects))
-    metrics.add("gitlab_api_exporter_project_errors", "Projects whose collection failed in the last run", base, failed)
+    metrics.add("gitlab_api_exporter_project_errors", "Projects with a failed read in the last run", base, failed)
     metrics.add("gitlab_api_exporter_last_success_timestamp_seconds", "End of the last completed collection",
                 base, int(time.time()))  # fmt: skip
     return metrics.text()
@@ -313,10 +331,11 @@ def main():
     instance = os.environ.get("GITLAB_INSTANCE") or urllib.parse.urlsplit(url).hostname
     interval, days = int(os.environ.get("INTERVAL_SECONDS", "300")), int(os.environ.get("MERGE_DAYS", "30"))
     threading.Thread(target=serve, args=(int(os.environ.get("PORT", "9169")),), daemon=True).start()
+    last = {}
     while True:
         started = time.monotonic()
         try:
-            State.text = collect(api, instance, days)
+            State.text = collect(api, instance, days, last=last)
         except (OSError, ValueError) as error:
             # the last good collection stays served; its timestamp shows the age
             print(f"collection failed: {error}", flush=True)

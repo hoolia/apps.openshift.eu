@@ -2,7 +2,7 @@ import importlib.util
 import pathlib
 import unittest
 import urllib.error
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 SPEC = importlib.util.spec_from_file_location(
     "exporter", pathlib.Path(__file__).parent.parent / "charts/gitlab/files/gitlab-api-exporter.py")
@@ -23,11 +23,13 @@ class FakeApi:
         return self.routes.get(path, []), None
 
     def pages(self, path, **query):
-        if path == "/projects/20/merge_requests":
+        if path == "/projects/20/merge_requests" and path not in self.broken:
             return self.routes.get(path + ":" + query["state"], [])
         return self.get(path)[0]
 
     def total(self, path, **query):
+        if path in self.broken:
+            raise urllib.error.URLError("down")
         key = path + ":total:" + str(query.get("state") or query.get("source") or "")
         return self.routes.get(key)
 
@@ -78,24 +80,42 @@ class Collect(unittest.TestCase):
         text = exporter.collect(FakeApi(routes()), "gitlab.example.org", 30, NOW)
         self.assertTrue(lines(text, "gitlab_pipeline_schedule_failed_in_row")[0].endswith(" 2"))
 
-    def test_merge_request_and_pipeline_totals_with_per_run_durations(self):
-        pipeline = {"id": 7, "status": "success", "duration": 120.6, "source": "push", "ref": "main"}
+    def test_merge_request_and_pipeline_totals(self):
         api = FakeApi(routes(**{
             "/projects/20/merge_requests:total:all": 9, "/projects/20/merge_requests:total:merged": 4,
             "/projects/20/pipelines:total:push": 40, "/projects/20/pipelines:total:schedule": 3,
-            "/projects/20/pipelines": [pipeline, dict(pipeline, id=8, status="failed", duration=30.0),
-                                       dict(pipeline, id=9, status="running", duration=None)],
         }))  # fmt: skip
         text = exporter.collect(api, "gitlab.example.org", 30, NOW)
         self.assertTrue(lines(text, "gitlab_merge_requests_total")[0].endswith(" 9"))
         self.assertTrue(lines(text, "gitlab_merges_total")[0].endswith(" 4"))
         self.assertEqual(len(lines(text, "gitlab_pipelines_total")), 2)
         self.assertIn('source="push"', lines(text, "gitlab_pipelines_total")[0])
-        durations = lines(text, "gitlab_pipeline_duration_seconds")
-        self.assertEqual(len(durations), 2)
-        self.assertIn('id="7"', durations[0])
-        self.assertTrue(durations[0].endswith(" 120"))
-        self.assertTrue(durations[1].endswith(" 30"))
+
+    def test_no_failed_read_drops_the_broken_checks(self):
+        gate = [{"id": 1, "name": "confidence-gate", "status": "success", "description": "score 60/75, gate-broken: check-a"}]
+        good = routes(**{"/projects/20/merge_requests:opened": [{"iid": n, "sha": f"s{n}", "updated_at": "2026-11-01T11:00:00Z"}
+                                                                for n in (1, 2)],
+                         "/projects/20/repository/commits/s1/statuses": gate,
+                         "/projects/20/repository/commits/s2/statuses": gate})  # fmt: skip
+
+        def broken(api, now=NOW, last=None):
+            text = exporter.collect(api, "gitlab.example.org", 30, now, last)
+            return ([ln.rsplit(" ", 1)[1] for ln in lines(text, "gitlab_merge_requests_gate_broken")],
+                    lines(text, "gitlab_api_exporter_project_errors")[0].rsplit(" ", 1)[1])  # fmt: skip
+
+        last = {}
+        self.assertEqual(broken(FakeApi(good), last=last), (["2"], "0"))
+        for path in ("merge_requests", "protected_branches", "pipelines", "pipeline_schedules", "jobs",
+                     "repository/commits/s1/statuses"):  # fmt: skip
+            with self.subTest(path):
+                api = FakeApi(good, broken=(f"/projects/20/{path}",))
+                self.assertEqual(broken(api, NOW + timedelta(minutes=5), dict(last)), (["2"], "1"))
+        # the first collection has nothing to keep: the other merge request still counts
+        api = FakeApi(good, broken=("/projects/20/repository/commits/s1/statuses",))
+        self.assertEqual(broken(api), (["1"], "1"))
+        # an old state is not kept for ever
+        api = FakeApi(good, broken=("/projects/20/merge_requests",))
+        self.assertEqual(broken(api, NOW + timedelta(hours=2), dict(last)), ([], "1"))
 
     def test_a_project_without_totals_headers_emits_no_counter_series(self):
         text = exporter.collect(FakeApi(routes()), "gitlab.example.org", 30, NOW)
