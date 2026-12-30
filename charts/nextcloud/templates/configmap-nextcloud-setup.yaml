@@ -21,6 +21,9 @@ data:
   setup.sh: |
     #!/bin/sh
     cd /var/www/html
+    # a pod replaced during the first installation leaves an instance that is not installed:
+    # finish it, or stop here so the pod never becomes Ready
+    sh /opt/nextcloud-chart/resume-install.sh || exit 1
     s=/run/secrets/setup
     end=$(( $(date +%s) + {{ int $set.setupTimeout }} ))
     log() { echo "setup: $*"; }
@@ -253,6 +256,102 @@ data:
     echo "setup: shared Talk servers set"
     {{- end }}
     rm -f "$failed"
+  # The image installs only while version.php is missing, and copies that file before it
+  # installs. Runs before Apache starts, under the lock the image takes for its installation.
+  resume-install.sh: |
+    #!/bin/sh
+    cd /var/www/html || exit 1
+    not_installed() { timeout -k 5 60 php occ status --output=json 2>/dev/null | grep -q '"installed":false'; }
+    not_installed || exit 0
+    (
+      flock -w 300 9 || { echo "resume-install: another process holds the installation lock"; exit 1; }
+      not_installed || exit 0
+      echo "resume-install: Nextcloud is not installed, checking whether the installation can run again"
+      timeout -k 10 480 php /opt/nextcloud-chart/resume-install.php || exit 1
+      i=1
+      for domain in $NEXTCLOUD_TRUSTED_DOMAINS; do
+        timeout -k 5 30 php occ config:system:set trusted_domains "$i" --value="$domain" >/dev/null || exit 1
+        i=$((i + 1))
+      done
+    ) 9>> nextcloud-init-sync.lock
+  # resume-install.php: empties the half-made database and runs the installer in this php
+  # process, so no command line holds a password. An instance that was ever in use (its
+  # config.php lost, for example) is refused and nothing is changed.
+  resume-install.php: |
+    <?php
+    function stop(string $why): never {
+        fwrite(STDERR, "resume-install: $why\n");
+        exit(1);
+    }
+    $env = [];
+    foreach (['MYSQL_HOST', 'MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD', 'NEXTCLOUD_ADMIN_USER', 'NEXTCLOUD_ADMIN_PASSWORD'] as $k) {
+        $env[$k] = (string) getenv($k);
+        if ($env[$k] === '') {
+            stop("$k is not set, finish the installation by hand");
+        }
+    }
+    $root = '/var/www/html';
+    $data = getenv('NEXTCLOUD_DATA_DIR') ?: "$root/data";
+    $entries = @scandir($data);
+    if ($entries === false) {
+        stop("cannot read $data");
+    }
+    // what the installer itself writes; a directory of a user is anything else
+    foreach ($entries as $e) {
+        if (!preg_match('/^(\.|\.\.|\.htaccess|\.ncdata|\.ocdata|index\.html|nextcloud\.log|lost\+found|appdata_[a-z0-9]+)$/', $e)) {
+            stop("$data holds '$e', the instance was in use: nothing is changed");
+        }
+    }
+    [$host, $port] = array_pad(explode(':', $env['MYSQL_HOST'], 2), 2, '3306');
+    $db = null;
+    for ($try = 1; $db === null; $try++) {
+        try {
+            $db = new PDO("mysql:host=$host;port=$port;dbname={$env['MYSQL_DATABASE']}", $env['MYSQL_USER'], $env['MYSQL_PASSWORD'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        } catch (PDOException $e) {
+            if ($try >= 12) {
+                stop('no connection to the database');
+            }
+            sleep(5);
+        }
+    }
+    $tables = $db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $t) {
+        if (!preg_match('/^oc_[A-Za-z0-9_]+$/', $t)) {
+            stop("the database holds table '$t', which is not Nextcloud's: nothing is changed");
+        }
+    }
+    // each query counts what only an instance in use has
+    $used = [
+        'oc_users' => 'uid <> ' . $db->quote($env['NEXTCLOUD_ADMIN_USER']),
+        'oc_accounts' => 'uid <> ' . $db->quote($env['NEXTCLOUD_ADMIN_USER']),
+        'oc_preferences' => "appid = 'login'",
+        'oc_appconfig' => "appid = 'core' AND configkey = 'lastcron'",
+        'oc_filecache' => "path LIKE 'files/%'",
+        'oc_share' => '1 = 1',
+        'oc_cards' => '1 = 1',
+        'oc_calendarobjects' => '1 = 1',
+    ];
+    foreach ($used as $t => $where) {
+        if (in_array($t, $tables, true) && (int) $db->query("SELECT COUNT(*) FROM $t WHERE $where")->fetchColumn() > 0) {
+            stop("table $t shows the instance was in use: nothing is changed");
+        }
+    }
+    $db->exec('SET FOREIGN_KEY_CHECKS = 0');
+    foreach ($tables as $t) {
+        $db->exec("DROP TABLE `$t`");
+    }
+    $db = null;
+    if (file_exists("$root/config/config.php") && !rename("$root/config/config.php", "$root/config/config.php.interrupted")) {
+        stop('cannot move config.php aside');
+    }
+    $argv = ['occ', 'maintenance:install', '-n', '--database=mysql',
+        "--database-host={$env['MYSQL_HOST']}", "--database-name={$env['MYSQL_DATABASE']}",
+        "--database-user={$env['MYSQL_USER']}", "--database-pass={$env['MYSQL_PASSWORD']}",
+        "--admin-user={$env['NEXTCLOUD_ADMIN_USER']}", "--admin-pass={$env['NEXTCLOUD_ADMIN_PASSWORD']}",
+        "--data-dir=$data"];
+    $_SERVER['argv'] = $argv;
+    $_SERVER['argc'] = $argc = count($argv);
+    require "$root/console.php";
   # Talk generates only missing keys.
   talk-keys.php: |
     <?php

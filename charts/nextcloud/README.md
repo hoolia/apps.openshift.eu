@@ -351,6 +351,10 @@ An instance that skips a release with a new major does not start: the image refu
 jump (`It is only possible to upgrade one major version at a time`) and leaves the data
 untouched. Install the skipped release first. A new install starts at the latest release.
 
+A first installation that was interrupted (its pod was replaced) is finished at the next
+start. Only an instance that was never used is installed again; one with users or files
+does not start and logs `resume-install:` with the reason.
+
 ## How to login
 
 - **Single sign-on**: set label `keycloak.hoolia.eu/sso: "true"` in `nextcloud.deploymentLabels`; `sso.enabled` is `true` by default. The platform then creates KeycloakClient and Secret `public-nextcloud` in the project, in realm `public` at `login.openshift.eu`, for the host of the admitted Route `nextcloud`; Nextcloud shows the login button within a minute. The managed version (Template `nextcloud-managed` and Odoo orders) switches both on. See [Single sign-on](https://docs.openshift.eu/conventions/single-sign-on/). Without the platform, set `oidc.discoveryUri`, `oidc.clientId` and `secrets.oidcClientSecret` for any OpenID Connect provider.

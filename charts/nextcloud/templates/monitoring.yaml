@@ -164,6 +164,13 @@ data:
           method: GET
           fail_if_body_matches_regexp:
           - '"maintenance"\s*:\s*true'
+      nextcloud_installed:
+        prober: http
+        timeout: 10s
+        http:
+          method: GET
+          fail_if_body_not_matches_regexp:
+          - '"installed"\s*:\s*true'
 {{- $monitors := list (dict "name" "nextcloud-exporter" "partOf" "nextcloud-monitoring" "interval" $m.interval) }}
 {{- if include "wrapper.cacheEnabled" . }}
 {{- $monitors = append $monitors (dict "name" "nextcloud-redis-exporter" "partOf" "nextcloud-monitoring" "interval" $m.interval) }}
@@ -199,6 +206,7 @@ spec:
     interval: {{ $sm.interval }}
 {{- end }}
 {{- $probes := list (dict "job" "blackbox-nextcloud-status" "module" "nextcloud_maintenance" "target" (printf "%s/status.php" $url)) }}
+{{- $probes = append $probes (dict "job" "blackbox-nextcloud-installed" "module" "nextcloud_installed" "target" (printf "%s/status.php" $url)) }}
 {{- $probes = append $probes (dict "job" "blackbox-nextcloud-http" "module" "http_2xx" "target" (printf "%s/" $url)) }}
 {{- if .Values.onlyoffice.enabled }}
 {{- $probes = append $probes (dict "job" "blackbox-onlyoffice" "module" "http_2xx" "target" "http://onlyoffice/healthcheck") }}
