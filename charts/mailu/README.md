@@ -52,6 +52,7 @@ Read the webmail address and the password of the first account (`admin@<domain>`
 | `global.smtpRelay.caFile` | empty | File in the postfix pod with the certificate authority of the relay. Empty: the public ones. |
 | `route.hostname` | empty | Hostname of webmail. Empty: OpenShift assigns one. |
 | `certificate.enabled` | `false` | Request a certificate for `upstream.hostnames` from `certificate.issuerName`. |
+| `certificate.http01.enabled` | `false` | With `certificate.enabled`: port 80 of the mail Service forwards the ACME challenge to the cluster's router, so an HTTP-01 issuer can issue the certificate. |
 | `monitoring.enabled` | `false` | ServiceMonitors and alert rules. Needs the right to create them. |
 | `monitoring.alerts` | `true` | `false` keeps the ServiceMonitors and leaves out the alert rules, for a platform that alerts centrally. |
 | `imapsync.enabled` | `false` | Page to copy mailboxes from another mail server. |
@@ -164,9 +165,12 @@ project, the mail domain and the hostname of the mail server.
   record pointing at the platform's ingress.
 - Certificate. Ask for the name of the issuer and set `certificate.enabled=true` and
   `certificate.issuerName`. The certificate is issued once the DNS records exist. The
-  `<mail host>` points at the mail Service, not at the platform's ingress, so an issuer
-  that proves the name over HTTP (ACME HTTP-01) cannot issue it: the issuer must prove it
-  through DNS (ACME DNS-01) for the zone of the mail domain.
+  `<mail host>` points at the mail Service, not at the platform's ingress. For an issuer
+  that proves the name over HTTP (ACME HTTP-01) also set `certificate.http01.enabled=true`:
+  port 80 of the mail address then forwards the challenge, and nothing else, to the
+  platform's router. Until the certificate is issued the mail ports use a temporary one
+  that mail clients do not trust. On a running install, restart the mail front pod after
+  you change `certificate.http01.enabled`.
 - Monitoring. `monitoring.enabled=true` needs the role `monitoring-edit` in your project.
 - With `secrets.type=externalSecret`, create four items in your vault collection, named
   as in `secrets.externalSecret.items`, each with the value in the password field, and

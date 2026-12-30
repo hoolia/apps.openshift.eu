@@ -416,13 +416,21 @@ mailu:
   # the chart's own Route has a host of its own; mailRoute serves Mailu on the Nextcloud host
   route:
     enabled: false
+  # public certificate of the mail ports, issued once the mail host resolves to the mail
+  # Service; until then a temporary one
+  certificate:
+    enabled: true
+    issuerKind: ClusterIssuer
+    issuerName: letsencrypt
+    http01:
+      enabled: true
   upstream:
     # Mailu admin on https://<host>/mail/admin, Roundcube on https://<host>/mail/inbox:
     # front reads mail-prefix.conf of mailRoute; this list replaces the mailu chart's
     front:
       # a chart upgrade reloads mail-prefix.conf; equals the chart version (templates/validate.yaml)
       podAnnotations:
-        chart-version: 0.22.1
+        chart-version: 0.23.0
       extraVolumes:
       - name: dovecot-override
         configMap:
@@ -434,6 +442,13 @@ mailu:
       - name: nginx-override
         configMap:
           name: '{{ include "mailu.names.fullname" . }}-front-nginx'
+      # a new certificate makes Mailu delete every pid file on the root filesystem below
+      # /run; the probes need dovecot's, so it lives on a volume of its own
+      - name: dovecot-run
+        emptyDir:
+          medium: Memory
+      - name: front-startup
+        emptyDir: {}
       extraVolumeMounts:
       - name: dovecot-override
         mountPath: /overrides/dovecot/proxy.conf
@@ -444,6 +459,11 @@ mailu:
       - name: nginx-override
         mountPath: /etc/nginx/conf.d/acme.conf
         subPath: acme.conf
+      - name: dovecot-run
+        mountPath: /run/dovecot
+      - name: front-startup
+        mountPath: /start.py
+        subPath: start.py
     # login by header (mailRoute.sso) only from the front, under the name in Secret
     # nextcloud-mail-login; without that Secret Mailu takes no login header
     admin:
@@ -652,7 +672,7 @@ nextcloud:
   # a chart upgrade restarts Nextcloud so its start-up setup runs again; equals the chart
   # version (templates/validate.yaml refuses a render where it does not)
   podAnnotations:
-    chart-version: 0.22.1
+    chart-version: 0.23.0
   nextcloud:
     host: nextcloud.example.org
     existingSecret:

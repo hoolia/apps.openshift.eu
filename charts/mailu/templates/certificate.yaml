@@ -8,9 +8,13 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
     app.kubernetes.io/component: certificate
     {{- include "mailu.commonLabels" $ | nindent 4 }}
+  annotations:
+    # the front pod needs the Secret to start: a temporary certificate until the issued one
+    cert-manager.io/issue-temporary-certificate: "true"
+    # waits for the DNS of the mail host, which must not hold up the application
+    argocd.argoproj.io/ignore-healthcheck: "true"
 spec:
   secretName: {{ include "mailu-wrapper.fullname" . }}-certificates
-  commonName: {{ first .Values.upstream.hostnames }}
   dnsNames:
   {{- range .Values.upstream.hostnames }}
   - {{ . }}

@@ -46,3 +46,9 @@ spec:
     targetPort: {{ $.Values.upstream.ingress.acmePort }}
     {{- end }}
   {{- end }}
+  {{- if include "mailu-wrapper.http01" . }}
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: {{ .Values.certificate.http01.port }}
+  {{- end }}
