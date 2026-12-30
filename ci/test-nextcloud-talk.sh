@@ -213,7 +213,7 @@ marker nothing 0
 # setup.sh with recording off removes the chart's recording server and no other
 render recoff $ON --set talk.recording.enabled=false || { echo "FAIL recoff: render"; exit 1; }
 for s in recoff nothing; do
-  extract "$s" setup setup.sh | sed -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" > "$T/$s-setup.sh"
+  extract "$s" setup setup.sh | sed -e "s#sh /opt/nextcloud-chart/resume-install.sh#true#" -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" > "$T/$s-setup.sh"
 done
 own='{"servers":[{"server":"https://nextcloud.example.org/talk/recording","verify":true}],"secret":"x"}'
 printf '%s\n' "$own" > "$T/recording-servers"
@@ -236,7 +236,7 @@ reject recording-on "config:app:delete spreed recording_servers"
 # Initialize keys between Talk installation and signaling configuration.
 for x in nothing sigonly talkoff; do
   [ "$x" = talkoff ] && { render talkoff || { echo "FAIL talkoff: render"; exit 1; }; }
-  extract "$x" setup setup.sh | sed -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" \
+  extract "$x" setup setup.sh | sed -e "s#sh /opt/nextcloud-chart/resume-install.sh#true#" -e "s#/run/secrets/setup#$T/secrets#g" -e "s#/var/www/html#$T/html#g" \
     -e "s#sh /opt/nextcloud-chart/talk-shared.sh#sh $T/$x.sh#" > "$T/$x-setup.sh"
   run "keys $x" "$x-setup" 0
   if [ "$x" = talkoff ]; then reject "keys $x" "talk-keys.php"; continue; fi
