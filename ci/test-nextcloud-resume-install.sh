@@ -105,6 +105,12 @@ used contact "INSERT INTO oc_cards VALUES(1);"
 used calendar "INSERT INTO oc_calendarobjects VALUES(1);"
 used user-directory "" admin
 used foreign-table "CREATE TABLE wp_posts(id);" "" 9
-prepare false "CREATE TABLE oc_x_users(uid);" ""; run; check "used: other-prefix" 1 0 1 $?
+prepare false "CREATE TABLE oc_x_users(uid); CREATE TABLE oc_x_appconfig(appid);" ""; run; check "used: other-prefix" 1 0 2 $?
+used other-prefix-next-to-ours "CREATE TABLE oc_x_appconfig(appid);" "" 9
+# a resume killed while it dropped the tables: Nextcloud's own *_users tables are left
+prepare false "CREATE TABLE oc_known_users(id); CREATE TABLE oc_ex_apps_users(id); CREATE TABLE oc_users(uid);" ""
+run; check interrupted-drop 0 1 0 $?
+prepare false "$FRESH" ""; rm -f "$T/html/nextcloud-init-sync.lock"; run; check no-lock-file 0 1 0 $?
+prepare false "$FRESH" ""; chmod 0644 "$T/html/nextcloud-init-sync.lock"; run; check writable-lock 0 1 0 $?
 [ $fail = 0 ] && echo "PASS nextcloud resume install"
 exit $fail

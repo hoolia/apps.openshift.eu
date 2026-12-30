@@ -267,9 +267,17 @@ data:
         eval "value=\${$name:-}"
         [ -n "$value" ] || { echo "resume-install: Nextcloud is not installed and $name is not set, install it by hand"; exit 0; }
       done
-      # the lock is root's, made by the image: www-data can only read it
+      # the lock is often root's, made by the image, and then www-data can only read it;
+      # NFS locks only a file that is open for writing
       (
-        flock -w 60 9 || { echo "resume-install: another process holds the installation lock"; exit 1; }
+        lock=nextcloud-init-sync.lock
+        if [ -e "$lock" ] && [ ! -w "$lock" ]; then exec 9< "$lock"; else exec 9>> "$lock"; fi
+        flock -w 60 9
+        case $? in
+          0) ;;
+          1) echo "resume-install: another process holds the installation lock"; exit 1 ;;
+          *) echo "resume-install: cannot lock $lock"; exit 1 ;;
+        esac
         not_installed || exit 0
         echo "resume-install: Nextcloud is not installed, checking whether the installation can run again"
         timeout -k 10 420 php /opt/nextcloud-chart/resume-install.php || exit 1
@@ -277,7 +285,7 @@ data:
           [ -x "$hook" ] || continue
           "$hook" || echo "resume-install: $hook failed"
         done
-      ) 9< nextcloud-init-sync.lock || exit 1
+      ) || exit 1
     fi
     # an installation interrupted at its very end lacks these, and then every probe fails;
     # entries that are there stay. Index 9 is setup.sh's.
@@ -340,8 +348,9 @@ data:
             stop("the database holds table '$t', which is not Nextcloud's: nothing is changed");
         }
     }
-    // another table prefix that starts with oc_ would hide its users from the checks below
-    if (array_diff(['oc_users', 'oc_appconfig', 'oc_preferences'], $tables) && preg_grep('/^oc_.+_users$/', $tables)) {
+    // another table prefix that starts with oc_ would hide its users from the checks below.
+    // Not _users: Nextcloud has oc_known_users and oc_ex_apps_users itself
+    if (preg_grep('/^oc_.+_appconfig$/', $tables)) {
         stop('the database holds tables with another prefix: nothing is changed');
     }
     // each query counts what only an instance in use has
