@@ -72,6 +72,8 @@ jobs:
       run: ci/test-kagent.sh
     - name: Test nextcloud silent login
       run: ci/test-nextcloud-silent-login.sh
+    - name: Test nextcloud interrupted installation
+      run: ci/test-nextcloud-resume-install.sh
     - name: Test nextcloud Talk modes
       run: ci/test-nextcloud-talk.sh
     - name: Install promtool
