@@ -76,6 +76,16 @@ spec:
       annotations:
         summary: Nextcloud is in maintenance mode
         description: status.php reports maintenance mode.
+    - alert: NextcloudNotInstalled
+      expr: |
+        probe_success{job="blackbox-nextcloud-installed",{{ $ns }}} == 0
+        and probe_http_status_code{job="blackbox-nextcloud-installed",{{ $ns }}} == 200
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Nextcloud answers but is not installed
+        description: status.php does not report installed. Nobody can log in; read the log of the Nextcloud pod for resume-install.
     - alert: NextcloudHTTPDown
       expr: probe_success{job="blackbox-nextcloud-http",{{ $ns }}} == 0
       for: 5m
@@ -83,7 +93,7 @@ spec:
         severity: critical
       annotations:
         summary: Nextcloud does not answer HTTP requests
-        description: The probe of the Nextcloud Service fails.
+        description: The probe of the Nextcloud Service fails. When the pod does not become Ready, read its log for resume-install.
     {{- if .Values.onlyoffice.enabled }}
     - alert: OnlyOfficeDown
       expr: probe_success{job="blackbox-onlyoffice",{{ $ns }}} == 0
