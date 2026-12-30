@@ -26,7 +26,10 @@ for name in ('mailu', 'nextcloud'):
     assert 'acme-challenge' in conf and 'return 404' in conf, f'{name}: listener'
     pod = o['Deployment', 'mailu-front']['spec']['template']['spec']
     mounts = {m['mountPath'] for m in pod['containers'][0]['volumeMounts']}
-    assert {'/run/dovecot', '/etc/nginx/conf.d/acme.conf'} <= mounts, f'{name}: mounts {mounts}'
+    assert {'/run/dovecot', '/etc/nginx/conf.d/acme.conf', '/start.py'} <= mounts, f'{name}: mounts {mounts}'
+    # the pid file survives a container restart, so the start script removes it
+    init = {c['name']: c for c in pod['initContainers']}
+    assert 'rm -f /run/dovecot/master.pid' in init['patch-startup']['command'][2], f'{name}: stale pid'
 off = load('off')
 assert ('Certificate', 'mailu-certificates') not in off
 assert all(p['port'] != 80 for p in off['Service', 'mailu-front-ext']['spec']['ports'])

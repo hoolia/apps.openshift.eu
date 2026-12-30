@@ -447,6 +447,8 @@ mailu:
       - name: dovecot-run
         emptyDir:
           medium: Memory
+      - name: front-startup
+        emptyDir: {}
       extraVolumeMounts:
       - name: dovecot-override
         mountPath: /overrides/dovecot/proxy.conf
@@ -459,6 +461,9 @@ mailu:
         subPath: acme.conf
       - name: dovecot-run
         mountPath: /run/dovecot
+      - name: front-startup
+        mountPath: /start.py
+        subPath: start.py
     # login by header (mailRoute.sso) only from the front, under the name in Secret
     # nextcloud-mail-login; without that Secret Mailu takes no login header
     admin:

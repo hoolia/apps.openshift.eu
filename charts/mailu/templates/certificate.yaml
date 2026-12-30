@@ -15,7 +15,6 @@ metadata:
     argocd.argoproj.io/ignore-healthcheck: "true"
 spec:
   secretName: {{ include "mailu-wrapper.fullname" . }}-certificates
-  commonName: {{ first .Values.upstream.hostnames }}
   dnsNames:
   {{- range .Values.upstream.hostnames }}
   - {{ . }}

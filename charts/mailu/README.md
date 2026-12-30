@@ -169,7 +169,8 @@ project, the mail domain and the hostname of the mail server.
   that proves the name over HTTP (ACME HTTP-01) also set `certificate.http01.enabled=true`:
   port 80 of the mail address then forwards the challenge, and nothing else, to the
   platform's router. Until the certificate is issued the mail ports use a temporary one
-  that mail clients do not trust.
+  that mail clients do not trust. On a running install, restart the mail front pod after
+  you change `certificate.http01.enabled`.
 - Monitoring. `monitoring.enabled=true` needs the role `monitoring-edit` in your project.
 - With `secrets.type=externalSecret`, create four items in your vault collection, named
   as in `secrets.externalSecret.items`, each with the value in the password field, and

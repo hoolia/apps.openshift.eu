@@ -28,10 +28,10 @@ data:
   acme.conf: |
     server {
       listen {{ .Values.certificate.http01.port }};
-      location ^~ /.well-known/acme-challenge/ {
+      location ~ ^/\.well-known/acme-challenge/([A-Za-z0-9_-]+)$ {
         set $acme_router {{ .Values.certificate.http01.router }};
         proxy_set_header Host $host;
-        proxy_pass http://$acme_router;
+        proxy_pass http://$acme_router/.well-known/acme-challenge/$1;
       }
       location / { return 404; }
     }
