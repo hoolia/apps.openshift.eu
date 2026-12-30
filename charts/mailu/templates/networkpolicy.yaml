@@ -30,6 +30,10 @@ spec:
     - port: {{ .Values.upstream.ingress.acmePort }}
       protocol: TCP
     {{- end }}
+    {{- if include "mailu-wrapper.http01" . }}
+    - port: {{ .Values.certificate.http01.port }}
+      protocol: TCP
+    {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

@@ -45,6 +45,7 @@ password:
 | `mailu.upstream.domain` | `example.org` | Mail domain of the mail server, normally the domain of the users' login email addresses. Empty: nothing of this chart refers to Mailu; with `mailu.enabled` `true` the render stops with a message, so set `mailu.enabled` `false` with it. |
 | `mailu.upstream.initialAccount.domain` | `example.org` | Domain of the first mail admin account, `admin@<domain>`. Same value as the mail domain. |
 | `mailu.upstream.hostnames` | `[mail.example.org]` | Hostnames of the mail server; the first one is its name towards other mail servers and the target of the MX record. Set it to `mail.<mail domain>`. |
+| `mailu.certificate.enabled` | `true` | Public certificate for the mail ports from `mailu.certificate.issuerName` (`letsencrypt`), checked over port 80 of the mail address (`mailu.certificate.http01.enabled`). Issued once `mail.<mail domain>` resolves to that address; until then mail programs warn. |
 | `mail.enabled` | `true` | With `mailu.enabled`: install the Mail app and give every user with an address in a mail domain a mailbox with that address, see Mail for every user. |
 | `mail.domains` | `[]` | Domains hosted on the mail server. Empty: `mailu.upstream.domain`. Only domains you own, never a public mail provider. |
 | `settings.apps` | `[groupfolders, calendar, contacts]` | Store apps installed and enabled at every start. `groupfolders` is Team folders. |

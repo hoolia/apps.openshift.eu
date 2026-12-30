@@ -111,6 +111,11 @@ other objects.
 {{- end -}}
 {{- end -}}
 
+{{/* "true" when port 80 of the mail Service forwards the ACME challenge to the router. */}}
+{{- define "mailu-wrapper.http01" -}}
+{{- if and .Values.certificate.enabled .Values.certificate.http01.enabled -}}true{{- end -}}
+{{- end -}}
+
 {{/* Labels that are the same on every object of the chart. */}}
 {{- define "mailu.commonLabels" -}}
 app.kubernetes.io/part-of: {{ .Release.Name | quote }}

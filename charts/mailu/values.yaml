@@ -80,6 +80,15 @@ certificate:
   issuerName: ""
   issuerKind: ClusterIssuer
   renewBefore: 720h
+  # For an issuer that proves the name over HTTP (ACME HTTP-01) through the cluster's
+  # router: port 80 of the mail Service forwards only the challenge path to that router,
+  # every other path answers 404. Not together with upstream.ingress.acmePort.
+  http01:
+    enabled: false
+    # port of the listener in the front pod
+    port: 8080
+    # Service of the router that serves the challenge
+    router: router-internal-default.openshift-ingress.svc.cluster.local
 
 networkPolicy:
   enabled: true
@@ -271,6 +280,11 @@ upstream:
     - name: dovecot-override
       configMap:
         name: '{{ include "mailu.names.fullname" . }}-front-dovecot'
+    # a new certificate makes Mailu delete every pid file on the root filesystem below
+    # /run; the probes need dovecot's, so it lives on a volume of its own
+    - name: dovecot-run
+      emptyDir:
+        medium: Memory
     extraVolumeMounts:
     - name: nginx-override
       mountPath: /etc/nginx/conf.d/acme.conf
@@ -278,6 +292,8 @@ upstream:
     - name: dovecot-override
       mountPath: /overrides/dovecot/proxy.conf
       subPath: proxy.conf
+    - name: dovecot-run
+      mountPath: /run/dovecot
     resources:
       requests:
         cpu: 50m
