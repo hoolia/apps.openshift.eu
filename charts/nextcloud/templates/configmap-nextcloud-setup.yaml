@@ -262,18 +262,38 @@ data:
     #!/bin/sh
     cd /var/www/html || exit 1
     not_installed() { timeout -k 5 60 php occ status --output=json 2>/dev/null | grep -q '"installed":false'; }
-    not_installed || exit 0
-    (
-      flock -w 300 9 || { echo "resume-install: another process holds the installation lock"; exit 1; }
-      not_installed || exit 0
-      echo "resume-install: Nextcloud is not installed, checking whether the installation can run again"
-      timeout -k 10 480 php /opt/nextcloud-chart/resume-install.php || exit 1
-      i=1
-      for domain in $NEXTCLOUD_TRUSTED_DOMAINS; do
-        timeout -k 5 30 php occ config:system:set trusted_domains "$i" --value="$domain" >/dev/null || exit 1
-        i=$((i + 1))
+    if not_installed; then
+      for name in MYSQL_HOST MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD NEXTCLOUD_ADMIN_USER NEXTCLOUD_ADMIN_PASSWORD; do
+        eval "value=\${$name:-}"
+        [ -n "$value" ] || { echo "resume-install: Nextcloud is not installed and $name is not set, install it by hand"; exit 0; }
       done
-    ) 9>> nextcloud-init-sync.lock
+      # the lock is root's, made by the image: www-data can only read it
+      (
+        flock -w 60 9 || { echo "resume-install: another process holds the installation lock"; exit 1; }
+        not_installed || exit 0
+        echo "resume-install: Nextcloud is not installed, checking whether the installation can run again"
+        timeout -k 10 420 php /opt/nextcloud-chart/resume-install.php || exit 1
+        for hook in /docker-entrypoint-hooks.d/post-installation/*.sh; do
+          [ -x "$hook" ] || continue
+          "$hook" || echo "resume-install: $hook failed"
+        done
+      ) 9< nextcloud-init-sync.lock || exit 1
+    fi
+    # an installation interrupted at its very end lacks these, and then every probe fails;
+    # entries that are there stay. Index 9 is setup.sh's.
+    timeout -k 5 30 php occ config:system:get trusted_domains --output=json 2>/dev/null | php -r '
+      $have = json_decode((string) stream_get_contents(STDIN), true);
+      if (!is_array($have) || !$have) exit;
+      $i = max(array_keys($have));
+      foreach (preg_split("/\s+/", (string) getenv("NEXTCLOUD_TRUSTED_DOMAINS"), -1, PREG_SPLIT_NO_EMPTY) as $d) {
+          if (in_array($d, $have, true)) continue;
+          if (++$i === 9) $i++;
+          echo "$i $d\n";
+      }' | while read -r i domain; do
+      timeout -k 5 30 php occ config:system:set trusted_domains "$i" --value="$domain" >/dev/null 2>&1 </dev/null \
+        || echo "resume-install: trusted domain $domain not set"
+    done
+    exit 0
   # resume-install.php: empties the half-made database and runs the installer in this php
   # process, so no command line holds a password. An instance that was ever in use (its
   # config.php lost, for example) is refused and nothing is changed.
@@ -319,6 +339,10 @@ data:
         if (!preg_match('/^oc_[A-Za-z0-9_]+$/', $t)) {
             stop("the database holds table '$t', which is not Nextcloud's: nothing is changed");
         }
+    }
+    // another table prefix that starts with oc_ would hide its users from the checks below
+    if (array_diff(['oc_users', 'oc_appconfig', 'oc_preferences'], $tables) && preg_grep('/^oc_.+_users$/', $tables)) {
+        stop('the database holds tables with another prefix: nothing is changed');
     }
     // each query counts what only an instance in use has
     $used = [

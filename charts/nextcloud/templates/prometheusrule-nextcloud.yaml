@@ -93,7 +93,7 @@ spec:
         severity: critical
       annotations:
         summary: Nextcloud does not answer HTTP requests
-        description: The probe of the Nextcloud Service fails.
+        description: The probe of the Nextcloud Service fails. When the pod does not become Ready, read its log for resume-install.
     {{- if .Values.onlyoffice.enabled }}
     - alert: OnlyOfficeDown
       expr: probe_success{job="blackbox-onlyoffice",{{ $ns }}} == 0
