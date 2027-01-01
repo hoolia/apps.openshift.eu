@@ -430,7 +430,7 @@ mailu:
     front:
       # a chart upgrade reloads mail-prefix.conf; equals the chart version (templates/validate.yaml)
       podAnnotations:
-        chart-version: 0.23.0
+        chart-version: 0.23.1
       extraVolumes:
       - name: dovecot-override
         configMap:
@@ -449,6 +449,9 @@ mailu:
           medium: Memory
       - name: front-startup
         emptyDir: {}
+      - name: acme-nginx
+        configMap:
+          name: '{{ include "mailu.names.fullname" . }}-acme-nginx'
       extraVolumeMounts:
       - name: dovecot-override
         mountPath: /overrides/dovecot/proxy.conf
@@ -672,7 +675,7 @@ nextcloud:
   # a chart upgrade restarts Nextcloud so its start-up setup runs again; equals the chart
   # version (templates/validate.yaml refuses a render where it does not)
   podAnnotations:
-    chart-version: 0.23.0
+    chart-version: 0.23.1
   nextcloud:
     host: nextcloud.example.org
     existingSecret:

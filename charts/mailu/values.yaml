@@ -85,7 +85,7 @@ certificate:
   # every other path answers 404. Not together with upstream.ingress.acmePort.
   http01:
     enabled: false
-    # port of the listener in the front pod
+    # port of the acme container in the front pod; only 8080 is accepted
     port: 8080
     # Service of the router that serves the challenge
     router: router-internal-default.openshift-ingress.svc.cluster.local
@@ -268,6 +268,11 @@ upstream:
       runAsNonRoot: false
     hostPort:
       enabled: false
+    # ready within seconds: a certificate request starts in the same sync as this pod
+    readinessProbe:
+      initialDelaySeconds: 1
+      periodSeconds: 2
+      failureThreshold: 3
     # replaced by the Service of this chart
     externalService:
       enabled: false
@@ -287,6 +292,9 @@ upstream:
         medium: Memory
     - name: front-startup
       emptyDir: {}
+    - name: acme-nginx
+      configMap:
+        name: '{{ include "mailu.names.fullname" . }}-acme-nginx'
     # dovecot-run outlives a container restart: without this a stale pid file can keep
     # dovecot from starting
     initContainers:
@@ -308,6 +316,47 @@ upstream:
       volumeMounts:
       - name: front-startup
         mountPath: /shared
+    # ACME HTTP-01 challenge listener; a sidecar that does not wait for the front
+    - name: acme
+      restartPolicy: Always
+      image: '{{ .Values.imageRegistry }}/{{ .Values.front.image.repository }}:{{ default (include "mailu.version" .) .Values.front.image.tag }}'
+      command:
+      - /bin/sh
+      - -c
+      - >-
+        R=$(awk '/^nameserver/ {print $2; exit}' /etc/resolv.conf) &&
+        sed "s/@RESOLVER@/$R/" /etc/nginx/templates/acme.conf > /tmp/acme.conf &&
+        exec /usr/sbin/nginx -g 'daemon off;' -c /tmp/acme.conf
+      ports:
+      - name: acme
+        containerPort: 8080
+        protocol: TCP
+      readinessProbe:
+        tcpSocket:
+          port: acme
+        initialDelaySeconds: 0
+        periodSeconds: 1
+        failureThreshold: 3
+      livenessProbe:
+        tcpSocket:
+          port: acme
+        initialDelaySeconds: 10
+        periodSeconds: 20
+        failureThreshold: 3
+      securityContext:
+        runAsUser: 0
+        runAsNonRoot: false
+      resources:
+        requests:
+          cpu: 5m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+      - name: acme-nginx
+        mountPath: /etc/nginx/templates
+        readOnly: true
     extraVolumeMounts:
     - name: nginx-override
       mountPath: /etc/nginx/conf.d/acme.conf

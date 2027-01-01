@@ -21,6 +21,9 @@
 {{- if and .Values.dns.enabled $smtpRelay.host (not $smtpRelay.spfHost) (regexMatch "\\.svc(\\.|$)" $smtpRelay.host) -}}
 {{- fail "global.smtpRelay.host is a name inside the cluster: set global.smtpRelay.spfHost to the public name of the relay" -}}
 {{- end -}}
+{{- if ne (int .Values.certificate.http01.port) 8080 -}}
+{{- fail "certificate.http01.port is 8080: the acme container of the front pod declares it" -}}
+{{- end -}}
 {{- if and (include "mailu-wrapper.http01" .) (or .Values.upstream.ingress.acmePort .Values.mailService.ports.http) -}}
 {{- fail "certificate.http01.enabled uses port 80 of the mail Service: leave upstream.ingress.acmePort empty and mailService.ports.http false" -}}
 {{- end -}}

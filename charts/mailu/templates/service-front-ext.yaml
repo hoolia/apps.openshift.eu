@@ -50,5 +50,5 @@ spec:
   - name: http
     port: 80
     protocol: TCP
-    targetPort: {{ .Values.certificate.http01.port }}
+    targetPort: acme
   {{- end }}
