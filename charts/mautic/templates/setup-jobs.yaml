@@ -1,77 +1,9 @@
-{{- $name := include "mautic.fullname" . }}
-{{- $oauthKeys := and .Values.upstream.mautic.oauth.enabled (not .Values.secrets.oauthKeys.privateKey) (not .Values.secrets.oauthKeys.encryptionKey) (eq .Values.secrets.type "kubernetes") }}
-{{- $samlSp := and .Values.sso.enabled (not .Values.secrets.samlSpTls.certificate) (not .Values.secrets.samlSpTls.privateKey) (eq .Values.secrets.type "kubernetes") }}
-{{- if or .Values.sso.enabled $oauthKeys $samlSp }}
-# idempotent setup Jobs that the sync itself runs. None of these may be a
-# Helm hook: Argo CD skips Helm hooks, so a hook Job never runs on the
-# delivery path a managed Template takes.
-# - The saml-metadata Job fetches the realm's SAML descriptor into the
-#   ConfigMap the upstream chart reads the IdP metadata from. It runs once
-#   at the first sync; a rotated IdP certificate needs the completed Job
-#   deleted, so the next sync runs it again.
-# - The oauth-keys Job creates the Secret with the RSA key the OAuth 2.1
-#   server signs access tokens with, generated once and never rewritten:
-#   its store step leaves an existing Secret untouched.
-# - The saml-sp-cert Job creates the Secret with the SAML service provider
-#   signing key pair, the same way.
-# The chart renders neither the ConfigMap nor those Secrets: the Jobs own
-# their content, and Argo CD manages only the Jobs.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: {{ $name }}-sso-setup
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: sso
-    {{- include "mautic.commonLabels" . | nindent 4 }}
-automountServiceAccountToken: true
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: {{ $name }}-sso-setup
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: sso
-    {{- include "mautic.commonLabels" . | nindent 4 }}
-rules:
-- apiGroups: [""]
-  resources: [configmaps, secrets]
-  verbs: [get, create, update, patch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: {{ $name }}-sso-setup
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: sso
-    {{- include "mautic.commonLabels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ $name }}-sso-setup
-subjects:
-- kind: ServiceAccount
-  name: {{ $name }}-sso-setup
-  namespace: {{ .Release.Namespace }}
-{{- end }}
-{{- if .Values.sso.enabled }}
-{{- $url := printf "%s/realms/%s/protocol/saml/descriptor" (trimSuffix "/" (required "sso.keycloak.url is required" .Values.sso.keycloak.url)) .Values.sso.keycloak.realm }}
-{{- $cm := include "mautic.samlMetadataConfigMap" . }}
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: {{ $name }}-saml-metadata
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: sso
-    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{/* The spec of each setup Job, a named template so that the Job name can carry its hash */}}
+{{- define "mautic.samlMetadataJobSpec" -}}
+{{- $name := .name }}
+{{- $url := .url }}
+{{- $cm := .cm }}
+{{- with .root }}
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -80,7 +12,8 @@ spec:
       labels:
         app.kubernetes.io/name: mautic
         app.kubernetes.io/component: sso
-        {{- include "mautic.commonLabels" . | nindent 8 }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/part-of: mautic
     spec:
       serviceAccountName: {{ $name }}-sso-setup
       restartPolicy: Never
@@ -112,17 +45,10 @@ spec:
           limits:
             memory: 128Mi
 {{- end }}
-{{- if $oauthKeys }}
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: {{ $name }}-oauth-keys
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: oauth
-    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{- end }}
+{{- define "mautic.oauthKeysJobSpec" -}}
+{{- $name := .name }}
+{{- with .root }}
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -131,7 +57,8 @@ spec:
       labels:
         app.kubernetes.io/name: mautic
         app.kubernetes.io/component: oauth
-        {{- include "mautic.commonLabels" . | nindent 8 }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/part-of: mautic
     spec:
       serviceAccountName: {{ $name }}-sso-setup
       restartPolicy: Never
@@ -193,17 +120,10 @@ spec:
       - name: keys
         emptyDir: {}
 {{- end }}
-{{- if $samlSp }}
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: {{ $name }}-saml-sp-cert
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/name: mautic
-    app.kubernetes.io/component: sso
-    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{- end }}
+{{- define "mautic.samlSpCertJobSpec" -}}
+{{- $name := .name }}
+{{- with .root }}
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
@@ -212,7 +132,8 @@ spec:
       labels:
         app.kubernetes.io/name: mautic
         app.kubernetes.io/component: sso
-        {{- include "mautic.commonLabels" . | nindent 8 }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/part-of: mautic
     spec:
       serviceAccountName: {{ $name }}-sso-setup
       restartPolicy: Never
@@ -275,4 +196,113 @@ spec:
       volumes:
       - name: keys
         emptyDir: {}
+{{- end }}
+{{- end }}
+{{- $name := include "mautic.fullname" . }}
+{{- $oauthKeys := and .Values.upstream.mautic.oauth.enabled (not .Values.secrets.oauthKeys.privateKey) (not .Values.secrets.oauthKeys.encryptionKey) (eq .Values.secrets.type "kubernetes") }}
+{{- $samlSp := and .Values.sso.enabled (not .Values.secrets.samlSpTls.certificate) (not .Values.secrets.samlSpTls.privateKey) (eq .Values.secrets.type "kubernetes") }}
+{{- if or .Values.sso.enabled $oauthKeys $samlSp }}
+# idempotent setup Jobs that the sync itself runs. None of these may be a
+# Helm hook: Argo CD skips Helm hooks, so a hook Job never runs on the
+# delivery path a managed Template takes.
+# - The saml-metadata Job fetches the realm's SAML descriptor into the
+#   ConfigMap the upstream chart reads the IdP metadata from. A rotated IdP
+#   certificate needs the completed Job deleted, so the next sync runs it
+#   again.
+# - The oauth-keys Job creates the Secret with the RSA key the OAuth 2.1
+#   server signs access tokens with, generated once and never rewritten:
+#   its store step leaves an existing Secret untouched.
+# - The saml-sp-cert Job creates the Secret with the SAML service provider
+#   signing key pair, the same way.
+# A Job's pod template is immutable: the name ends in a hash of the spec, so a
+# changed spec makes a new Job instead of an update the API server refuses. No
+# chart version in the pod labels, or every release would run the Jobs again.
+# The chart renders neither the ConfigMap nor those Secrets: the Jobs own
+# their content, and Argo CD manages only the Jobs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}-sso-setup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-sso-setup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [configmaps, secrets]
+  verbs: [get, create, update, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-sso-setup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-sso-setup
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}-sso-setup
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if .Values.sso.enabled }}
+{{- $url := printf "%s/realms/%s/protocol/saml/descriptor" (trimSuffix "/" (required "sso.keycloak.url is required" .Values.sso.keycloak.url)) .Values.sso.keycloak.realm }}
+{{- $cm := include "mautic.samlMetadataConfigMap" . }}
+{{- $spec := include "mautic.samlMetadataJobSpec" (dict "root" . "name" $name "url" $url "cm" $cm) | trim }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-saml-metadata" $name | trunc 54 | trimSuffix "-" }}-{{ $spec | sha256sum | trunc 8 }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{ $spec }}
+{{- end }}
+{{- if $oauthKeys }}
+{{- $spec := include "mautic.oauthKeysJobSpec" (dict "root" . "name" $name) | trim }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-oauth-keys" $name | trunc 54 | trimSuffix "-" }}-{{ $spec | sha256sum | trunc 8 }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: oauth
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{ $spec }}
+{{- end }}
+{{- if $samlSp }}
+{{- $spec := include "mautic.samlSpCertJobSpec" (dict "root" . "name" $name) | trim }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-saml-sp-cert" $name | trunc 54 | trimSuffix "-" }}-{{ $spec | sha256sum | trunc 8 }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: mautic
+    app.kubernetes.io/component: sso
+    {{- include "mautic.commonLabels" . | nindent 4 }}
+{{ $spec }}
 {{- end }}
