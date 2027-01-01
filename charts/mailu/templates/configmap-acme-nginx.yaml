@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mailu-wrapper.fullname" . }}-acme-nginx
+  labels:
+    app: {{ include "mailu-wrapper.fullname" $ | quote }}
+    app.kubernetes.io/name: {{ $.Values.upstream.nameOverride | quote }}
+    app.kubernetes.io/component: certificate
+    {{- include "mailu.commonLabels" $ | nindent 4 }}
+data:
+  acme.conf: |
+    # @RESOLVER@ is replaced at container start by the cluster DNS server
+    user nginx;
+    worker_processes 1;
+    pid /tmp/acme-nginx.pid;
+    error_log /dev/stderr warn;
+    events { worker_connections 64; }
+    http {
+      access_log off;
+      resolver @RESOLVER@ valid=30s;
+      server {
+        listen {{ .Values.certificate.http01.port }};
+        location ~ ^/\.well-known/acme-challenge/([A-Za-z0-9_-]+)$ {
+          set $acme_router {{ .Values.certificate.http01.router }};
+          proxy_set_header Host $host;
+          proxy_pass http://$acme_router/.well-known/acme-challenge/$1;
+        }
+        location / { return 404; }
+      }
+    }

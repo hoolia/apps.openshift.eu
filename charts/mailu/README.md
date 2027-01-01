@@ -53,6 +53,7 @@ Read the webmail address and the password of the first account (`admin@<domain>`
 | `route.hostname` | empty | Hostname of webmail. Empty: OpenShift assigns one. |
 | `certificate.enabled` | `false` | Request a certificate for `upstream.hostnames` from `certificate.issuerName`. |
 | `certificate.http01.enabled` | `false` | With `certificate.enabled`: port 80 of the mail Service forwards the ACME challenge to the cluster's router, so an HTTP-01 issuer can issue the certificate. |
+| `certificate.http01.port` | `8080` | Port of the challenge listener in the `acme` sidecar container of the mail front pod. Only 8080 is accepted. |
 | `monitoring.enabled` | `false` | ServiceMonitors and alert rules. Needs the right to create them. |
 | `monitoring.alerts` | `true` | `false` keeps the ServiceMonitors and leaves out the alert rules, for a platform that alerts centrally. |
 | `imapsync.enabled` | `false` | Page to copy mailboxes from another mail server. |
@@ -168,9 +169,10 @@ project, the mail domain and the hostname of the mail server.
   `<mail host>` points at the mail Service, not at the platform's ingress. For an issuer
   that proves the name over HTTP (ACME HTTP-01) also set `certificate.http01.enabled=true`:
   port 80 of the mail address then forwards the challenge, and nothing else, to the
-  platform's router. Until the certificate is issued the mail ports use a temporary one
-  that mail clients do not trust. On a running install, restart the mail front pod after
-  you change `certificate.http01.enabled`.
+  platform's router. The listener is a sidecar container of the mail front pod that
+  starts before it and does not restart when the mail settings change, so a request made
+  while the front pod rolls still finds it. Until the certificate is issued the mail
+  ports use a temporary one that mail clients do not trust.
 - Monitoring. `monitoring.enabled=true` needs the role `monitoring-edit` in your project.
 - With `secrets.type=externalSecret`, create four items in your vault collection, named
   as in `secrets.externalSecret.items`, each with the value in the password field, and
