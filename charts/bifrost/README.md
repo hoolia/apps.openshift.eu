@@ -24,6 +24,7 @@ https://github.com/maximhq/bifrost.
 | Value | Default | Meaning |
 |---|---|---|
 | `route.hostname` | empty | Hostname. Empty: OpenShift assigns one. |
+| `route.labels` | empty | Extra labels on the Route, for example to select an ingress router. |
 | `secrets.type` | `kubernetes` | `externalSecret` reads the secrets from a secret store. |
 | `secrets.adminPassword` | empty | Dashboard password. Empty: generated. |
 | `upstream.storage.persistence.size` | `10Gi` | Size of the data volume. |
