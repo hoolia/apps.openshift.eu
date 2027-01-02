@@ -1,6 +1,8 @@
 route:
   # empty: OpenShift assigns a host under the default application domain
   hostname: ""
+  # extra labels on the Route, for example to select an ingress router
+  labels: {}
   # used when a hostname is set; certificate issued by cert-manager
   annotations:
     cert-manager.io/issuer-kind: ClusterIssuer
