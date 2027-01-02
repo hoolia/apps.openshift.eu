@@ -8,7 +8,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.93.0
-    created: "2027-01-01T16:03:05.874324174Z"
+    created: "2027-01-02T16:25:12.283767Z"
     description: Activepieces workflow automation with a PostgreSQL database and a
       Valkey queue
     digest: 188f7313bcbfd2e8581aa686b44f675619f09643ceb061a00436aad60a1014cb
@@ -39,7 +39,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:03:59.29719988Z"
+    created: "2027-01-02T16:26:01.011381Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -75,7 +75,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:00.16052778Z"
+    created: "2027-01-02T16:26:01.874992Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -111,7 +111,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:01.071458184Z"
+    created: "2027-01-02T16:26:02.915016Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -147,7 +147,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:02.205564116Z"
+    created: "2027-01-02T16:26:03.738619Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -183,7 +183,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:03.110177228Z"
+    created: "2027-01-02T16:26:04.600372Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -219,7 +219,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:04.036585408Z"
+    created: "2027-01-02T16:26:05.618685Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -255,7 +255,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:05.828241258Z"
+    created: "2027-01-02T16:26:07.776326Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -291,7 +291,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:09.439722208Z"
+    created: "2027-01-02T16:26:10.533549Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -327,7 +327,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.5.0
-    created: "2027-01-01T16:04:10.255215631Z"
+    created: "2027-01-02T16:26:11.641093Z"
     dependencies:
     - alias: upstream
       name: airbyte
@@ -362,7 +362,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.1
-    created: "2027-01-01T16:06:02.670978802Z"
+    created: "2027-01-02T16:27:54.237383Z"
     description: Jira and Confluence MCP server (sooperset/mcp-atlassian) for a tenant
       or one of its teams, with each caller's own Atlassian account or a shared one
     digest: c051da968c00bde76cd4e8e9c795029b57db3cdd960c35e786df16a994fd8fc3
@@ -391,8 +391,41 @@ entries:
       charts.openshift.io/name: Bifrost
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
+    appVersion: 2.9.2
+    created: "2027-01-02T16:24:27.160973Z"
+    dependencies:
+    - alias: upstream
+      name: bifrost
+      repository: https://maximhq.github.io/bifrost/helm-charts
+      version: 2.1.54
+    description: Bifrost LLM gateway with one OpenAI-compatible endpoint for many
+      model providers, virtual keys and budgets
+    digest: b1255203d3151509d219b24f01ac2f03fd8fc8f3a1fa59ceafb37d8b5bc3855e
+    home: https://apps.openshift.eu
+    icon: https://raw.githubusercontent.com/maximhq/bifrost/main/ui/public/bifrost-icon.webp
+    keywords:
+    - ai
+    - llm
+    - gateway
+    maintainers:
+    - name: GRN.CLOUD B.V.
+      url: https://apps.openshift.eu
+    name: bifrost
+    sources:
+    - https://github.com/maximhq/bifrost
+    - https://github.com/hoolia/apps.openshift.eu
+    type: application
+    urls:
+    - https://github.com/hoolia/apps.openshift.eu/releases/download/bifrost-0.2.1/bifrost-0.2.1.tgz
+    version: 0.2.1
+  - annotations:
+      apps.openshift.eu/category: ai-gateway
+      apps.openshift.eu/vendor: Maxim AI
+      charts.openshift.io/name: Bifrost
+      charts.openshift.io/provider: GRN.CLOUD B.V.
+    apiVersion: v2
     appVersion: 1.5.16
-    created: "2027-01-01T16:04:38.935619911Z"
+    created: "2027-01-02T16:26:38.918102Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -423,7 +456,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.5.8
-    created: "2027-01-01T16:07:19.665346985Z"
+    created: "2027-01-02T16:29:05.303811Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -454,7 +487,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.5.8
-    created: "2027-01-01T16:07:31.60955226Z"
+    created: "2027-01-02T16:29:14.951262Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -485,7 +518,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.5.8
-    created: "2027-01-01T16:07:46.187477082Z"
+    created: "2027-01-02T16:29:27.931324Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -516,7 +549,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.5.8
-    created: "2027-01-01T16:07:55.975648119Z"
+    created: "2027-01-02T16:29:36.59075Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -547,7 +580,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 1.5.8
-    created: "2027-01-01T16:08:10.823468546Z"
+    created: "2027-01-02T16:29:45.84499Z"
     dependencies:
     - alias: upstream
       name: bifrost
@@ -581,7 +614,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:32.680522489Z"
+    created: "2027-01-02T16:24:42.629775Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -610,7 +643,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:33.485376428Z"
+    created: "2027-01-02T16:24:43.743366Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -639,7 +672,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:36.310604739Z"
+    created: "2027-01-02T16:24:46.595104Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -668,7 +701,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:37.12911054Z"
+    created: "2027-01-02T16:24:47.482744Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -697,7 +730,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:37.972772386Z"
+    created: "2027-01-02T16:24:48.338015Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -726,7 +759,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:39.051887782Z"
+    created: "2027-01-02T16:24:49.146079Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -755,7 +788,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:46.903019001Z"
+    created: "2027-01-02T16:24:55.798572Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -784,7 +817,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:48.614267459Z"
+    created: "2027-01-02T16:24:57.389077Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -813,7 +846,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:57.168997471Z"
+    created: "2027-01-02T16:25:04.11373Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -842,7 +875,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:57.978897026Z"
+    created: "2027-01-02T16:25:05.139172Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -871,7 +904,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:02:58.907955578Z"
+    created: "2027-01-02T16:25:05.964304Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -900,7 +933,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:05.038993031Z"
+    created: "2027-01-02T16:25:11.434228Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -929,7 +962,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:06.765573642Z"
+    created: "2027-01-02T16:25:13.106778Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -958,7 +991,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:08.791520598Z"
+    created: "2027-01-02T16:25:14.898863Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -987,7 +1020,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:14.204750041Z"
+    created: "2027-01-02T16:25:19.946636Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1016,7 +1049,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:15.275402834Z"
+    created: "2027-01-02T16:25:20.883058Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1045,7 +1078,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:16.198036321Z"
+    created: "2027-01-02T16:25:21.944552Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1074,7 +1107,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:24.385446827Z"
+    created: "2027-01-02T16:25:29.31483Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1103,7 +1136,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:26.213573164Z"
+    created: "2027-01-02T16:25:30.972326Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1132,7 +1165,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:25.301505381Z"
+    created: "2027-01-02T16:25:30.137304Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1161,7 +1194,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:34.952828569Z"
+    created: "2027-01-02T16:25:39.117752Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1190,7 +1223,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:36.633834889Z"
+    created: "2027-01-02T16:25:40.851494Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1219,7 +1252,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:37.445859507Z"
+    created: "2027-01-02T16:25:41.749873Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1248,7 +1281,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:39.573801843Z"
+    created: "2027-01-02T16:25:43.418037Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1277,7 +1310,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 4.19.1
-    created: "2027-01-01T16:03:42.806286395Z"
+    created: "2027-01-02T16:25:46.087029Z"
     description: Chatwoot Community Edition customer conversations (website live chat,
       API channel inboxes) with a PostgreSQL database with pgvector, a Valkey store,
       attachments in a bucket, and optional OIDC single sign-on for staff
@@ -1307,7 +1340,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 26.8.36.3
-    created: "2027-01-01T16:04:12.28867361Z"
+    created: "2027-01-02T16:26:13.378518Z"
     description: ClickHouse analytical database for one team, with read-only SQL tools
       for AI agents (mcp-clickhouse) discovered by an MCP gateway
     digest: 9a3b48b959c85935184d61d2cafb0c1e6311f5964c40a6c9f50353c162f0c4b6
@@ -1341,7 +1374,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.111
-    created: "2027-01-01T16:03:01.163253416Z"
+    created: "2027-01-02T16:25:07.893128Z"
     description: Self-hosted Cloudroom core, which runs coding agents (Claude Code,
       OpenCode, Codex) behind one HTTP API for the Cloudroom desktop app
     digest: 8b4308ae15b6428fabe9c76f208520d7267fc09e6b466363ca7244e8d3df7da4
@@ -1372,7 +1405,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.111
-    created: "2027-01-01T16:03:48.449487247Z"
+    created: "2027-01-02T16:25:51.609753Z"
     description: Self-hosted Cloudroom core, which runs coding agents (Claude Code,
       OpenCode, Codex) behind one HTTP API for the Cloudroom desktop app
     digest: c12f1d449be10ae24242e8126b1656d3179157df5299b49345b96dbe9cd9b5d6
@@ -1403,7 +1436,7 @@ entries:
       charts.openshift.io/name: Codex worker
     apiVersion: v2
     appVersion: 0.2.0
-    created: "2027-01-01T16:02:55.297363161Z"
+    created: "2027-01-02T16:25:02.388068Z"
     description: A private HTTPS worker for serialized Codex reviews with persistent
       authentication state
     digest: 0998f42851432a595d38738fe8d29da75026075f82e005aa998364bb9ae4256c
@@ -1423,7 +1456,7 @@ entries:
       charts.openshift.io/name: Codex worker
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:02:56.171592237Z"
+    created: "2027-01-02T16:25:03.170938Z"
     description: A private HTTPS worker for serialized Codex reviews with persistent
       authentication state
     digest: 22e1a5ff3d772a8cc5eb661e59b84dd43ed38b2a363270af1b80850b3082264b
@@ -1445,7 +1478,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:02:21.682420286Z"
+    created: "2027-01-02T16:24:32.220368Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 90e0757b6dd6215e786b61a06f1737fb8a992b81e3ec6abcb59fdc3238a39b7d
@@ -1475,7 +1508,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:02:22.685263225Z"
+    created: "2027-01-02T16:24:33.114278Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: e41a36c06379ec4d368f3b7e74f3d59b49f0fe3534d080178ca9cdc0d2cfe603
@@ -1505,7 +1538,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:04:44.564062575Z"
+    created: "2027-01-02T16:26:44.292401Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 6ad7a6939640c2927f6f07e16b503fc49ea8d12ec2b661c0b6c5818b24327f21
@@ -1533,7 +1566,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:06:30.305671797Z"
+    created: "2027-01-02T16:28:21.600612Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 05de55a2823c0895ea57f4a3ef552d6fa83f07e3cb5e472ac521605743185ae9
@@ -1561,7 +1594,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:07:18.738425235Z"
+    created: "2027-01-02T16:29:04.506655Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 16279fdb51fd4e0db32cf59c8ad19e01c7481ab8e003bf77ac2423cc018694b9
@@ -1589,7 +1622,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:07:30.472365238Z"
+    created: "2027-01-02T16:29:14.018737Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 880434519810b4638f7d79aabe1c47d035ae72d361e046025181f2ea5119dc9c
@@ -1617,7 +1650,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:07:54.684112985Z"
+    created: "2027-01-02T16:29:35.651315Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: e154c53eb21905046cc42f4799c490808b1de1d9cd27790c6eabdaa061f83cf9
@@ -1645,7 +1678,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 19.3.1
-    created: "2027-01-01T16:07:59.049896614Z"
+    created: "2027-01-02T16:29:38.296853Z"
     description: GitLab instance for source code, merge requests and pipelines, run
       by the GitLab operator
     digest: 0f2cefada68b95d0b442f7447dd119930b1b5ef4e21d6c55c345482c5276d9fc
@@ -1676,7 +1709,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.59.2
-    created: "2027-01-01T16:03:00.196971562Z"
+    created: "2027-01-02T16:25:06.848099Z"
     description: Personal goose agent with a browser terminal behind a login, a goose
       Desktop endpoint and A2A for other agents, with models from an OpenAI-compatible
       gateway
@@ -1708,7 +1741,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.6.0
-    created: "2027-01-01T16:05:42.74329534Z"
+    created: "2027-01-02T16:27:36.544674Z"
     description: Apache Guacamole remote desktop gateway with a PostgreSQL database,
       optional single sign-on, session recording to object storage and a locked-down
       kiosk browser desktop
@@ -1738,7 +1771,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.6.0
-    created: "2027-01-01T16:06:05.472571737Z"
+    created: "2027-01-02T16:27:56.961678Z"
     description: Apache Guacamole remote desktop gateway with a PostgreSQL database,
       optional single sign-on, session recording to object storage and a locked-down
       kiosk browser desktop
@@ -1768,7 +1801,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.6.0
-    created: "2027-01-01T16:07:10.494441705Z"
+    created: "2027-01-02T16:28:57.207628Z"
     description: Apache Guacamole remote desktop gateway with a PostgreSQL database,
       optional single sign-on, session recording to object storage and a locked-down
       kiosk browser desktop
@@ -1801,7 +1834,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:03:02.332290595Z"
+    created: "2027-01-02T16:25:08.977052Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -1835,7 +1868,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:03:19.93280823Z"
+    created: "2027-01-02T16:25:25.248082Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -1869,7 +1902,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:03:29.684051373Z"
+    created: "2027-01-02T16:25:34.800651Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 174be2d1abce8c72970681890036a92b1f0291748c2dbe01df6c303785d4e8c7
@@ -1898,7 +1931,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:16.169481833Z"
+    created: "2027-01-02T16:26:17.089335Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 992ba2a7af2a9c147fa273023476da60ded1b52454f2b8c1094c16d6100941e7
@@ -1927,7 +1960,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:16.968083795Z"
+    created: "2027-01-02T16:26:17.929806Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: cd5b325601ad984ef2e2f8b3a4e2c5a8a20fd837bbe5a02ef59ef12e96af2e27
@@ -1956,7 +1989,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:18.850433644Z"
+    created: "2027-01-02T16:26:19.839037Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 3752e7ccbe7780576b033ed68581e11b4db253c2179a46adce47537df9ad6874
@@ -1985,7 +2018,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:19.680677202Z"
+    created: "2027-01-02T16:26:20.779917Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: a456e00100899bdae116be6aa13157cc319c933f4fd5ebc9eb3a63104536664c
@@ -2014,7 +2047,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:20.493490829Z"
+    created: "2027-01-02T16:26:21.694814Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 8dd539b42c268d29d85eeb330138f09c99ceafe157637772470bed4eda7b2077
@@ -2043,7 +2076,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:21.483798503Z"
+    created: "2027-01-02T16:26:22.813936Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 2387f3b6a0a5eaabb9df66215e286488962b2c159aea24e5e3f97048b122bfa6
@@ -2072,7 +2105,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:22.302180701Z"
+    created: "2027-01-02T16:26:23.734465Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 51a515988ef26fe24ef958eaa3cea517fd4efcb38b2ded269a9b4fd0980e3c08
@@ -2101,7 +2134,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:23.267953572Z"
+    created: "2027-01-02T16:26:24.812186Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: c6467282ec34ac4a10f132f56906f08a0551c6725bea53d763e74d62eec7f917
@@ -2130,7 +2163,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:24.266563881Z"
+    created: "2027-01-02T16:26:25.708655Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 8325c4614dc69d6e3c796613b859879e697df78f2ab83af649fdbc4643618060
@@ -2159,7 +2192,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:25.441859859Z"
+    created: "2027-01-02T16:26:26.516956Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: c4e96752cc3c909905e1aba58ae8ca79f37097aa429b603bc95bfc113b439089
@@ -2188,7 +2221,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:29.446472725Z"
+    created: "2027-01-02T16:26:29.895216Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 9eb6ee325b0572ba26719597f9f0f680381d77f4ec013e955ecd5a1ee7c6ba2c
@@ -2217,7 +2250,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:30.293883495Z"
+    created: "2027-01-02T16:26:30.757153Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 34c4a7a8d4d4b27eff6145dbc3f22620daf18c3c9e60f47b22489328ab8cc3ee
@@ -2246,7 +2279,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:32.433893479Z"
+    created: "2027-01-02T16:26:32.757683Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 8ed7f4da60181240248176f4c75fb2db6dcc59c0a5a9ad1f3b5469842f6dc27d
@@ -2275,7 +2308,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.0
-    created: "2027-01-01T16:04:36.075694452Z"
+    created: "2027-01-02T16:26:36.195589Z"
     description: Hermes Agent with its web dashboard behind an OpenShift login, the
       cluster's model gateway and the project's MCP servers
     digest: 2ebec030ca67a29cc9d62b3e957e977437697093b59fb589a22871b96a871dcf
@@ -2305,7 +2338,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:03.197779986Z"
+    created: "2027-01-02T16:25:09.827698Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2340,7 +2373,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:07.797431616Z"
+    created: "2027-01-02T16:25:14.077115Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2375,7 +2408,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:31.586451073Z"
+    created: "2027-01-02T16:25:36.537509Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2410,7 +2443,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:38.278809142Z"
+    created: "2027-01-02T16:25:42.60321Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2445,7 +2478,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:44.635158135Z"
+    created: "2027-01-02T16:25:48.147914Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2480,7 +2513,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.6
-    created: "2027-01-01T16:03:49.373293331Z"
+    created: "2027-01-02T16:25:52.429449Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2515,7 +2548,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:04:33.331906133Z"
+    created: "2027-01-02T16:26:33.639682Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2550,7 +2583,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:04:38.042782099Z"
+    created: "2027-01-02T16:26:38.014598Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2585,7 +2618,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:04:49.282216671Z"
+    created: "2027-01-02T16:26:48.642082Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2618,7 +2651,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:06:09.30733358Z"
+    created: "2027-01-02T16:28:00.864739Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2651,7 +2684,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:06:18.90595226Z"
+    created: "2027-01-02T16:28:10.175362Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2684,7 +2717,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.10.4
-    created: "2027-01-01T16:06:26.430803128Z"
+    created: "2027-01-02T16:28:17.89461Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2717,7 +2750,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.9.6
-    created: "2027-01-01T16:06:29.355479278Z"
+    created: "2027-01-02T16:28:20.798105Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2750,7 +2783,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.9.6
-    created: "2027-01-01T16:06:32.172058189Z"
+    created: "2027-01-02T16:28:23.26662Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2783,7 +2816,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.9.6
-    created: "2027-01-01T16:06:34.129091785Z"
+    created: "2027-01-02T16:28:24.994622Z"
     dependencies:
     - alias: upstream
       name: kagent
@@ -2819,7 +2852,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:02:18.388940002Z"
+    created: "2027-01-02T16:24:29.464724Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -2853,7 +2886,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:02:20.207978412Z"
+    created: "2027-01-02T16:24:31.290269Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -2887,7 +2920,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:02:25.371053434Z"
+    created: "2027-01-02T16:24:35.778517Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -2921,7 +2954,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:02:35.463880362Z"
+    created: "2027-01-02T16:24:45.544023Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -2955,7 +2988,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:02:41.601247095Z"
+    created: "2027-01-02T16:24:50.83142Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -2989,7 +3022,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:03:41.964524842Z"
+    created: "2027-01-02T16:25:45.226782Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3023,7 +3056,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:03:51.325982031Z"
+    created: "2027-01-02T16:25:54.307854Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3057,7 +3090,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:04:59.414314702Z"
+    created: "2027-01-02T16:26:57.42565Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3091,7 +3124,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:05:01.416142553Z"
+    created: "2027-01-02T16:26:59.24445Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3125,7 +3158,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:05:04.501488946Z"
+    created: "2027-01-02T16:27:02.189459Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3159,7 +3192,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:05:24.381672494Z"
+    created: "2027-01-02T16:27:19.852567Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3193,7 +3226,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:05:36.209605006Z"
+    created: "2027-01-02T16:27:31.109958Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3225,7 +3258,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:06:01.619644619Z"
+    created: "2027-01-02T16:27:53.446736Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3257,7 +3290,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:20.63040389Z"
+    created: "2027-01-02T16:29:06.184317Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3289,7 +3322,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:32.999594904Z"
+    created: "2027-01-02T16:29:16.14459Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3321,7 +3354,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:39.609279412Z"
+    created: "2027-01-02T16:29:21.810129Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3353,7 +3386,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:41.773010394Z"
+    created: "2027-01-02T16:29:23.910226Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3385,7 +3418,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:43.997653116Z"
+    created: "2027-01-02T16:29:26.022071Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3417,7 +3450,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:07:53.734173672Z"
+    created: "2027-01-02T16:29:34.807084Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3449,7 +3482,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 2024.06.46
-    created: "2027-01-01T16:08:14.99933066Z"
+    created: "2027-01-02T16:29:49.535968Z"
     dependencies:
     - alias: upstream
       name: mailu
@@ -3484,7 +3517,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 5.14.2
-    created: "2027-01-01T16:03:13.253356869Z"
+    created: "2027-01-02T16:25:19.068593Z"
     description: Matomo web analytics with nginx, php-fpm and a MariaDB database
     digest: d6dd0aae4a63130a62d0081d89783f73c1dc07c5e55719e8360912604a89f1e0
     home: https://apps.openshift.eu
@@ -3513,7 +3546,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 7.2.2
-    created: "2027-01-01T16:02:27.280512102Z"
+    created: "2027-01-02T16:24:37.453905Z"
     dependencies:
     - alias: upstream
       name: mautic
@@ -3552,7 +3585,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 7.2.2
-    created: "2027-01-01T16:02:28.101143705Z"
+    created: "2027-01-02T16:24:38.313067Z"
     dependencies:
     - alias: upstream
       name: mautic
@@ -3591,7 +3624,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 7.2.2
-    created: "2027-01-01T16:02:28.972508496Z"
+    created: "2027-01-02T16:24:39.119428Z"
     dependencies:
     - alias: upstream
       name: mautic
@@ -3632,7 +3665,7 @@ entries:
       mcp.openshift.eu/bundle: all
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:03:54.521190579Z"
+    created: "2027-01-02T16:25:56.734528Z"
     dependencies:
     - alias: googleWorkspace
       condition: googleWorkspace.enabled
@@ -3681,7 +3714,7 @@ entries:
       mcp.openshift.eu/bundle: all
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:04:51.362897032Z"
+    created: "2027-01-02T16:26:50.404148Z"
     dependencies:
     - alias: googleWorkspace
       condition: googleWorkspace.enabled
@@ -3722,7 +3755,7 @@ entries:
       mcp.openshift.eu/bundle: all
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:05:55.52556825Z"
+    created: "2027-01-02T16:27:48.133498Z"
     dependencies:
     - alias: googleWorkspace
       condition: googleWorkspace.enabled
@@ -3765,7 +3798,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.1
-    created: "2027-01-01T16:04:54.50453733Z"
+    created: "2027-01-02T16:26:52.930904Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -3799,7 +3832,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.1
-    created: "2027-01-01T16:05:14.681240232Z"
+    created: "2027-01-02T16:27:11.071653Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -3833,7 +3866,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.23.1
-    created: "2027-01-01T16:05:34.184644611Z"
+    created: "2027-01-02T16:27:29.289166Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -3869,7 +3902,7 @@ entries:
       mcp.openshift.eu/category: productivity
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:54.663231984Z"
+    created: "2027-01-02T16:27:47.30554Z"
     dependencies:
     - alias: gmail
       condition: gmail.enabled
@@ -3936,7 +3969,7 @@ entries:
       mcp.openshift.eu/category: marketing
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:03:55.342207652Z"
+    created: "2027-01-02T16:25:57.532748Z"
     dependencies:
     - alias: semrush
       condition: semrush.enabled
@@ -3995,7 +4028,7 @@ entries:
       mcp.openshift.eu/category: productivity
     apiVersion: v2
     appVersion: 0.172.0
-    created: "2027-01-01T16:04:52.346650326Z"
+    created: "2027-01-02T16:26:51.247741Z"
     dependencies:
     - alias: microsoft365
       condition: microsoft365.enabled
@@ -4039,7 +4072,7 @@ entries:
       mcp.openshift.eu/category: productivity
     apiVersion: v2
     appVersion: 0.172.0
-    created: "2027-01-01T16:05:53.816652944Z"
+    created: "2027-01-02T16:27:46.426274Z"
     dependencies:
     - alias: microsoft365
       condition: microsoft365.enabled
@@ -4085,7 +4118,7 @@ entries:
       mcp.openshift.eu/server: gmail
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:52.942924026Z"
+    created: "2027-01-02T16:27:45.598581Z"
     description: Google's hosted Gmail MCP server for the agents of a project; every
       user logs in with OAuth, read-only by default
     digest: d677e95a1a9b5c10078eb2b26a05a9d151b7fea3bc933114fadebc94704ccbcb
@@ -4122,7 +4155,7 @@ entries:
       mcp.openshift.eu/server: google-calendar
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:52.062490118Z"
+    created: "2027-01-02T16:27:44.751006Z"
     description: Google's hosted Google Calendar MCP server for the agents of a project;
       every user logs in with OAuth, read-only by default
     digest: cf5398924fa9627e0446351e4065cf3e8298b36a6ce30454a2dfda3f7cb301c1
@@ -4159,7 +4192,7 @@ entries:
       mcp.openshift.eu/server: google-docs
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:50.96935399Z"
+    created: "2027-01-02T16:27:43.912773Z"
     description: Google's hosted Google Docs MCP server for the agents of a project;
       every user logs in with OAuth, read-only by default
     digest: 3c9a0b3f551e07777a757ce735bacdc6a4744ca25e613bff0a885903d6546b32
@@ -4196,7 +4229,7 @@ entries:
       mcp.openshift.eu/server: google-drive
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:50.004386785Z"
+    created: "2027-01-02T16:27:42.958188Z"
     description: Google's hosted Google Drive MCP server for the agents of a project;
       every user logs in with OAuth, read-only by default
     digest: d8786c601adee5c01e9d0770ae02c04d92dedab196205d47ff167f083a3b5f75
@@ -4233,7 +4266,7 @@ entries:
       mcp.openshift.eu/server: google-sheets
     apiVersion: v2
     appVersion: v1
-    created: "2027-01-01T16:05:49.148443482Z"
+    created: "2027-01-02T16:27:42.144061Z"
     description: Google's hosted Google Sheets MCP server for the agents of a project;
       every user logs in with OAuth, read-only by default
     digest: b82896a24a7230a59e1aebd868d387bced6dbb9504c25134095f08539d35fe64
@@ -4270,7 +4303,7 @@ entries:
       mcp.openshift.eu/server: gsc
     apiVersion: v2
     appVersion: 0.4.2
-    created: "2027-01-01T16:03:10.510507712Z"
+    created: "2027-01-02T16:25:16.631948Z"
     description: Google Search Console MCP server (AminForou mcp-gsc) for the agents
       of a project; search performance, indexing and sitemaps of your properties with
       one Google service account, read-only by default
@@ -4307,7 +4340,7 @@ entries:
       mcp.openshift.eu/server: higgsfield
     apiVersion: v2
     appVersion: 0.2.0
-    created: "2027-01-01T16:03:09.685085639Z"
+    created: "2027-01-02T16:25:15.742709Z"
     description: Higgsfield AI MCP server (higgsfield-mcp) for the agents of a project;
       image and video generation with the team's Higgsfield API key, run as streamable
       HTTP by kagent's MCPServer
@@ -4342,7 +4375,7 @@ entries:
       mcp.openshift.eu/auth: api-key
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:03:56.29700335Z"
+    created: "2027-01-02T16:25:58.440409Z"
     description: A vendor-hosted MCP server for the agents of a project, reached through
       the project's MCP gateway with the team's API key; the key never reaches an
       agent
@@ -4377,7 +4410,7 @@ entries:
       mcp.openshift.eu/server: microsoft-365
     apiVersion: v2
     appVersion: 0.172.0
-    created: "2027-01-01T16:04:53.289050369Z"
+    created: "2027-01-02T16:26:52.040946Z"
     description: Microsoft 365 MCP server (Softeria ms-365-mcp-server) for the agents
       of a project; mail, calendar, OneDrive, Teams and SharePoint with each user's
       own Microsoft login, read-only by default
@@ -4416,7 +4449,7 @@ entries:
       mcp.openshift.eu/server: microsoft-365
     apiVersion: v2
     appVersion: 0.172.0
-    created: "2027-01-01T16:05:48.070450862Z"
+    created: "2027-01-02T16:27:41.332563Z"
     description: Microsoft 365 MCP server (Softeria ms-365-mcp-server) for the agents
       of a project; mail, calendar, OneDrive, Teams and SharePoint with each user's
       own Microsoft login, read-only by default
@@ -4456,7 +4489,7 @@ entries:
       mcp.openshift.eu/server: nextcloud
     apiVersion: v2
     appVersion: 0.201.2
-    created: "2027-01-01T16:05:33.314005543Z"
+    created: "2027-01-02T16:27:28.253194Z"
     description: Nextcloud MCP server (cbcoutinho nextcloud-mcp-server) for the agents
       of a project; files, notes, calendar, contacts, deck, tables and talk of one
       Nextcloud, as the calling account, with the caller's own bearer token passed
@@ -4493,7 +4526,7 @@ entries:
       mcp.openshift.eu/server: odoo
     apiVersion: v2
     appVersion: 0.9.0
-    created: "2027-01-01T16:03:53.381207995Z"
+    created: "2027-01-02T16:25:55.93674Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4531,7 +4564,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:02:52.839341782Z"
+    created: "2027-01-02T16:25:00.791508Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4574,7 +4607,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:04:57.528701484Z"
+    created: "2027-01-02T16:26:55.65105Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4617,7 +4650,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:05:32.361813334Z"
+    created: "2027-01-02T16:27:27.405238Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4660,7 +4693,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:05:38.414222095Z"
+    created: "2027-01-02T16:27:32.855912Z"
     description: Office documents MCP server (ilia-sokolov OfficeAgent.NET) for the
       agents of a project; creates, reads and edits Word, PowerPoint and Excel files
       with tables, images, shapes, charts, comments and tracked changes, headless
@@ -4699,7 +4732,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:05:41.806209645Z"
+    created: "2027-01-02T16:27:35.72213Z"
     description: Office documents MCP server (ilia-sokolov OfficeAgent.NET) for the
       agents of a project; creates, reads and edits Word, PowerPoint and Excel files
       with tables, images, shapes, charts, comments and tracked changes, headless
@@ -4738,7 +4771,7 @@ entries:
       mcp.openshift.eu/server: officeagent
     apiVersion: v2
     appVersion: 1.2.0
-    created: "2027-01-01T16:05:43.75039391Z"
+    created: "2027-01-02T16:27:37.449858Z"
     description: Office documents MCP server (ilia-sokolov OfficeAgent.NET) for the
       agents of a project; creates, reads and edits Word, PowerPoint and Excel files
       with tables, images, shapes, charts, comments and tracked changes, headless
@@ -4779,7 +4812,7 @@ entries:
       mcp.openshift.eu/server: office-live
     apiVersion: v2
     appVersion: 0.2.0
-    created: "2027-01-01T16:04:48.400985584Z"
+    created: "2027-01-02T16:26:47.806816Z"
     description: Live office editing MCP server for the agents of a project; an agent
       opens a Nextcloud document in ONLYOFFICE as itself and reads, writes, replaces,
       comments and tracks changes while people watch its cursor and edits in the same
@@ -4819,7 +4852,7 @@ entries:
       mcp.openshift.eu/server: office-live
     apiVersion: v2
     appVersion: 0.1.2
-    created: "2027-01-01T16:05:40.482685574Z"
+    created: "2027-01-02T16:27:34.680037Z"
     description: Live office editing MCP server for the agents of a project; an agent
       opens a Nextcloud document in ONLYOFFICE as itself and reads, writes, replaces,
       comments and tracks changes while people watch its cursor and edits in the same
@@ -4857,7 +4890,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v0.0.83
-    created: "2027-01-01T16:03:21.744522446Z"
+    created: "2027-01-02T16:25:26.891486Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4891,7 +4924,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v0.0.83
-    created: "2027-01-01T16:04:35.197883862Z"
+    created: "2027-01-02T16:26:35.392456Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4925,7 +4958,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v0.0.83
-    created: "2027-01-01T16:04:56.573393661Z"
+    created: "2027-01-02T16:26:54.652287Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4959,7 +4992,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v0.0.83
-    created: "2027-01-01T16:05:31.12531703Z"
+    created: "2027-01-02T16:27:26.505937Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -4994,7 +5027,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:03:04.10885875Z"
+    created: "2027-01-02T16:25:10.634213Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5025,7 +5058,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:04:17.771214949Z"
+    created: "2027-01-02T16:26:19.028881Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5056,7 +5089,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:04:26.358176528Z"
+    created: "2027-01-02T16:26:27.335056Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5087,7 +5120,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:04:34.250603586Z"
+    created: "2027-01-02T16:26:34.580897Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5118,7 +5151,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:05:30.161988974Z"
+    created: "2027-01-02T16:27:25.592722Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5147,7 +5180,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:07:00.408234726Z"
+    created: "2027-01-02T16:28:48.441523Z"
     description: Any streamable HTTP MCP server image for one team, with its credential
       from a Secret, discovered by an MCP gateway
     digest: af2e36dddf1f5faa976dec602f14aa93ff90e3cfb48d19ba0320d06bafe493b1
@@ -5171,7 +5204,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.1.0
-    created: "2027-01-01T16:07:02.337349738Z"
+    created: "2027-01-02T16:28:50.098305Z"
     description: Any streamable HTTP MCP server image for one team, with its credential
       from a Secret, discovered by an MCP gateway
     digest: 0a38a0c20caf57a3d34f1efce4079404fedf751f7af4c0d6465f6aee21271049
@@ -5200,7 +5233,7 @@ entries:
       mcp.openshift.eu/server: slack
     apiVersion: v2
     appVersion: 1.3.0
-    created: "2027-01-01T16:04:55.58965057Z"
+    created: "2027-01-02T16:26:53.843425Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5238,7 +5271,7 @@ entries:
       mcp.openshift.eu/server: slack
     apiVersion: v2
     appVersion: 1.3.0
-    created: "2027-01-01T16:05:29.267905637Z"
+    created: "2027-01-02T16:27:24.440986Z"
     dependencies:
     - name: mcp-auth
       repository: file://../mcp-auth
@@ -5276,7 +5309,7 @@ entries:
       mcp.openshift.eu/server: slack
     apiVersion: v2
     appVersion: 1.3.0
-    created: "2027-01-01T16:05:47.103155801Z"
+    created: "2027-01-02T16:27:40.237267Z"
     description: Slack MCP server (korotovsky slack-mcp-server) for the agents of
       a project; channels, threads and users of one Slack workspace as the workspace's
       bot, read-only by default
@@ -5310,7 +5343,7 @@ entries:
       mcp.openshift.eu/server: sonarqube
     apiVersion: v2
     appVersion: 1.30.0.4763
-    created: "2027-01-01T16:04:41.665875507Z"
+    created: "2027-01-02T16:26:41.670226Z"
     description: SonarQube MCP server (SonarSource sonarqube-mcp-server) for a tenant
       or one of its teams, with each caller's own SonarQube user token or one minted
       per agent by a token broker
@@ -5341,7 +5374,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.64.8.2
-    created: "2027-01-01T16:02:30.827490782Z"
+    created: "2027-01-02T16:24:40.955362Z"
     description: Metabase business intelligence with a PostgreSQL application database
       and an optional OpenShift login
     digest: 08256e431302b34af6ac5e24c54b3a1c2c825c04fc12d0ce18fb212833691faa
@@ -5370,7 +5403,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.64.8.2
-    created: "2027-01-01T16:02:45.053752796Z"
+    created: "2027-01-02T16:24:54.137632Z"
     description: Metabase business intelligence with a PostgreSQL application database
       and an optional OpenShift login
     digest: 1a103be69c141410bea92005cf482c65bfae59f3c0b89620af40b5f684d03f7c
@@ -5399,7 +5432,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.64.8.2
-    created: "2027-01-01T16:03:11.504816053Z"
+    created: "2027-01-02T16:25:17.426297Z"
     description: Metabase business intelligence with a PostgreSQL application database
       and an optional OpenShift login
     digest: c767d0b2d8e17a24219a0ac55c762c3565cf1fec782bb11cd6ae063459e00789
@@ -5427,7 +5460,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:06:04.486754478Z"
+    created: "2027-01-02T16:27:56.151512Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: 466e880340ecc8a9188f273c67f817256c0c1976a2833e8164ee114292fe7fe6
@@ -5453,7 +5486,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:17.725056184Z"
+    created: "2027-01-02T16:29:03.54383Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: d072a521c5a72486041c56e4797c1a667d94b0ef7b6d0346d6294c3f0d3cde4c
@@ -5479,7 +5512,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:29.424179308Z"
+    created: "2027-01-02T16:29:13.199947Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: 22ad8bd12497ae1870538f6efec58037b4fafd41a837f82b78a6ec3a8ecc4373
@@ -5505,7 +5538,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:34.127169206Z"
+    created: "2027-01-02T16:29:17.007392Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: 1394f38203aa22c306e3c3947c775d71e12f8eb943848249feff4b4cb38789bb
@@ -5531,7 +5564,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:35.143480394Z"
+    created: "2027-01-02T16:29:18.059404Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: 25b9d024dc0d6a550f0435be83d47945dcfadc37750473013c3253e11c13ffb1
@@ -5557,7 +5590,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:36.067172878Z"
+    created: "2027-01-02T16:29:18.924303Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: c4df0db56154a9e6e1b564fbe78de8b4ff632d0179b7bb16347a8c2e860b8f64
@@ -5583,7 +5616,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "1.6"
-    created: "2027-01-01T16:07:37.189471265Z"
+    created: "2027-01-02T16:29:19.974144Z"
     description: Documentation site built from a Git repository with MkDocs, optionally
       behind a single sign-on login
     digest: 7112f472533eb6f87ab070e5c4bc4c5f724e9a0c0374473ae6aff15a3d1e513b
@@ -5610,7 +5643,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.41.6
-    created: "2027-01-01T16:07:16.583538675Z"
+    created: "2027-01-02T16:29:02.60025Z"
     description: n8n workflow automation with a PostgreSQL database and optional queue
       mode
     digest: 7367cf81156d5a6b21fad788800add52d5a73a5e0dbb975d50c238f6476e1646
@@ -5637,7 +5670,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.41.6
-    created: "2027-01-01T16:07:28.356891249Z"
+    created: "2027-01-02T16:29:12.089721Z"
     description: n8n workflow automation with a PostgreSQL database and optional queue
       mode
     digest: 4a7ce54beab826dd5d599e52fadd4ac12d79d17d7080252328a713c1cab42349
@@ -5664,7 +5697,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.41.6
-    created: "2027-01-01T16:07:52.351982399Z"
+    created: "2027-01-02T16:29:33.858996Z"
     description: n8n workflow automation with a PostgreSQL database and optional queue
       mode
     digest: 307f4c4603f98274a24df179bc4afae270f8d9252aa012702302520f02fb440c
@@ -5691,7 +5724,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 2.41.6
-    created: "2027-01-01T16:08:02.026990807Z"
+    created: "2027-01-02T16:29:40.485903Z"
     description: n8n workflow automation with a PostgreSQL database and optional queue
       mode
     digest: bd1f1078f822fcd4e73bbf953ca547a34c00a8ae0432d4a172594c01b3c8d0b3
@@ -5721,7 +5754,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:17.256111418Z"
+    created: "2027-01-02T16:24:28.072315Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -5771,7 +5804,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:19.363017317Z"
+    created: "2027-01-02T16:24:30.436366Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -5821,7 +5854,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:24.424692269Z"
+    created: "2027-01-02T16:24:34.921924Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -5871,7 +5904,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:26.401927433Z"
+    created: "2027-01-02T16:24:36.608303Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -5921,7 +5954,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:30.073252533Z"
+    created: "2027-01-02T16:24:40.141792Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -5971,7 +6004,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:34.587980887Z"
+    created: "2027-01-02T16:24:44.701617Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6021,7 +6054,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:40.031246618Z"
+    created: "2027-01-02T16:24:49.988514Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6071,7 +6104,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:49.598530311Z"
+    created: "2027-01-02T16:24:58.306299Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6121,7 +6154,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:50.610150244Z"
+    created: "2027-01-02T16:24:59.183049Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6171,7 +6204,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:51.910207924Z"
+    created: "2027-01-02T16:25:00.029654Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6221,7 +6254,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:02:54.249368779Z"
+    created: "2027-01-02T16:25:01.600545Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6271,7 +6304,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:03:33.478126738Z"
+    created: "2027-01-02T16:25:38.231149Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6321,7 +6354,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:03:40.644796157Z"
+    created: "2027-01-02T16:25:44.364623Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6371,7 +6404,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:03:46.680771557Z"
+    created: "2027-01-02T16:25:49.890288Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6421,7 +6454,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:03:50.339546271Z"
+    created: "2027-01-02T16:25:53.416788Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6471,7 +6504,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:03:58.301700525Z"
+    created: "2027-01-02T16:26:00.177859Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6521,7 +6554,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:14.400934572Z"
+    created: "2027-01-02T16:26:15.232518Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6571,7 +6604,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:31.32079334Z"
+    created: "2027-01-02T16:26:31.711302Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6621,7 +6654,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:42.743901858Z"
+    created: "2027-01-02T16:26:42.542707Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6671,7 +6704,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:43.728845142Z"
+    created: "2027-01-02T16:26:43.456493Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6721,7 +6754,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:45.555188122Z"
+    created: "2027-01-02T16:26:45.202082Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6771,7 +6804,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:46.573083975Z"
+    created: "2027-01-02T16:26:46.121149Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6821,7 +6854,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:47.57557043Z"
+    created: "2027-01-02T16:26:47.001946Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6871,7 +6904,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:04:58.502404831Z"
+    created: "2027-01-02T16:26:56.561092Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6921,7 +6954,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:00.38140428Z"
+    created: "2027-01-02T16:26:58.335387Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -6971,7 +7004,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:02.461404662Z"
+    created: "2027-01-02T16:27:00.531491Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7021,7 +7054,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:03.590463307Z"
+    created: "2027-01-02T16:27:01.365847Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7071,7 +7104,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:05.474844104Z"
+    created: "2027-01-02T16:27:03.14599Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7121,7 +7154,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:06.964527187Z"
+    created: "2027-01-02T16:27:04.071382Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7171,7 +7204,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:09.849283551Z"
+    created: "2027-01-02T16:27:06.811474Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7221,7 +7254,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:18.576335568Z"
+    created: "2027-01-02T16:27:14.820379Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7271,7 +7304,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:19.784192257Z"
+    created: "2027-01-02T16:27:15.659361Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7321,7 +7354,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:20.910704516Z"
+    created: "2027-01-02T16:27:17.008898Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7371,7 +7404,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:22.193950861Z"
+    created: "2027-01-02T16:27:17.938364Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7421,7 +7454,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:23.335730091Z"
+    created: "2027-01-02T16:27:18.916467Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7471,7 +7504,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:28.404106051Z"
+    created: "2027-01-02T16:27:23.596478Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7521,7 +7554,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:35.266663354Z"
+    created: "2027-01-02T16:27:30.169584Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7567,7 +7600,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:37.432390969Z"
+    created: "2027-01-02T16:27:32.039016Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7613,7 +7646,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:39.496604725Z"
+    created: "2027-01-02T16:27:33.865507Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7657,7 +7690,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 35.0.2
-    created: "2027-01-01T16:05:44.815789171Z"
+    created: "2027-01-02T16:27:38.408563Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7691,7 +7724,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 34.0.5
-    created: "2027-01-01T16:05:46.230888282Z"
+    created: "2027-01-02T16:27:39.382094Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7725,7 +7758,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 34.0.5
-    created: "2027-01-01T16:06:00.377728131Z"
+    created: "2027-01-02T16:27:52.570649Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7759,7 +7792,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.10
-    created: "2027-01-01T16:06:22.821062761Z"
+    created: "2027-01-02T16:28:13.793277Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7793,7 +7826,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.10
-    created: "2027-01-01T16:06:35.202451821Z"
+    created: "2027-01-02T16:28:25.872657Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7827,7 +7860,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.10
-    created: "2027-01-01T16:06:36.339459195Z"
+    created: "2027-01-02T16:28:26.777312Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7861,7 +7894,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.10
-    created: "2027-01-01T16:06:51.357859095Z"
+    created: "2027-01-02T16:28:40.067739Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7895,7 +7928,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.10
-    created: "2027-01-01T16:06:52.586048648Z"
+    created: "2027-01-02T16:28:40.929331Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7929,7 +7962,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:11.599635314Z"
+    created: "2027-01-02T16:28:58.094228Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7963,7 +7996,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:21.955251907Z"
+    created: "2027-01-02T16:29:07.054063Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -7997,7 +8030,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:23.102742586Z"
+    created: "2027-01-02T16:29:07.895734Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8031,7 +8064,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:38.345302655Z"
+    created: "2027-01-02T16:29:20.881495Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8065,7 +8098,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:40.762322959Z"
+    created: "2027-01-02T16:29:22.726457Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8099,7 +8132,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:42.858063065Z"
+    created: "2027-01-02T16:29:24.868749Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8133,7 +8166,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:45.152371012Z"
+    created: "2027-01-02T16:29:26.990209Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8167,7 +8200,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:51.351347761Z"
+    created: "2027-01-02T16:29:32.71421Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8201,7 +8234,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:07:57.940009482Z"
+    created: "2027-01-02T16:29:37.463211Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8235,7 +8268,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:05.967480734Z"
+    created: "2027-01-02T16:29:42.214877Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8269,7 +8302,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:07.27738782Z"
+    created: "2027-01-02T16:29:43.227876Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8303,7 +8336,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:08.671068954Z"
+    created: "2027-01-02T16:29:44.112381Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8337,7 +8370,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:09.867572695Z"
+    created: "2027-01-02T16:29:44.995531Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8371,7 +8404,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:12.767563339Z"
+    created: "2027-01-02T16:29:47.720072Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8405,7 +8438,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 33.0.8
-    created: "2027-01-01T16:08:13.901371054Z"
+    created: "2027-01-02T16:29:48.620932Z"
     dependencies:
     - name: nextcloud
       repository: https://nextcloud.github.io/helm/
@@ -8440,7 +8473,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.94.2
-    created: "2027-01-01T16:07:15.58166729Z"
+    created: "2027-01-02T16:29:01.725943Z"
     description: Sonatype Nexus Repository for Maven, npm, container images and other
       package formats
     digest: f4df80dc279af38aebe421a3422902db489917573d13aff8f8b28ee0f566cd6a
@@ -8466,7 +8499,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.94.2
-    created: "2027-01-01T16:07:27.197764578Z"
+    created: "2027-01-02T16:29:11.221509Z"
     description: Sonatype Nexus Repository for Maven, npm, container images and other
       package formats
     digest: e271d73a7e6e7faa9e99151643b36e1c0143ec73f30df2e98b2e4fd3c5e62142
@@ -8492,7 +8525,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.94.2
-    created: "2027-01-01T16:07:50.156315106Z"
+    created: "2027-01-02T16:29:31.837225Z"
     description: Sonatype Nexus Repository for Maven, npm, container images and other
       package formats
     digest: 2d163fd91301b776c58fe1530c19586ce799b494eaaf7d700b14523390c0cae2
@@ -8518,7 +8551,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 3.94.2
-    created: "2027-01-01T16:08:11.739142787Z"
+    created: "2027-01-02T16:29:46.816405Z"
     description: Sonatype Nexus Repository for Maven, npm, container images and other
       package formats
     digest: 73704fdf9c3e5aacd7aec74591520c01dec3696b4e241b1daec83bbe3b9fd15b
@@ -8545,7 +8578,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "19.0"
-    created: "2027-01-01T16:07:14.549007153Z"
+    created: "2027-01-02T16:29:00.792305Z"
     description: Odoo Community business applications with a PostgreSQL database and
       a filestore volume
     digest: e4b4740ce99fce2a03e748732f2defefb939707f88479c4540176241800b8b4a
@@ -8573,7 +8606,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "19.0"
-    created: "2027-01-01T16:07:26.185014469Z"
+    created: "2027-01-02T16:29:10.384325Z"
     description: Odoo Community business applications with a PostgreSQL database and
       a filestore volume
     digest: cd0e89bd458d846bfbf4c6561e85bf3d3c7448e0f0b44d34c332042496704fb7
@@ -8601,7 +8634,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: "19.0"
-    created: "2027-01-01T16:07:49.215219539Z"
+    created: "2027-01-02T16:29:30.934794Z"
     description: Odoo Community business applications with a PostgreSQL database and
       a filestore volume
     digest: d8c3c2eceb5aeaf1f977049c30898845e039f4af72438e698d0fd0ace7db8dec
@@ -8629,7 +8662,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: "19.0"
-    created: "2027-01-01T16:08:00.766950229Z"
+    created: "2027-01-02T16:29:39.162402Z"
     description: Odoo Community business applications with a PostgreSQL database and
       a filestore volume
     digest: bc6c410c1f343bf6dcddfc53107b1f56c57164410bbf3cea56bab74e00c54316
@@ -8660,7 +8693,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 5.1.70
-    created: "2027-01-01T16:03:17.271639463Z"
+    created: "2027-01-02T16:25:22.725808Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -8698,7 +8731,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 5.1.70
-    created: "2027-01-01T16:03:27.042054432Z"
+    created: "2027-01-02T16:25:32.084401Z"
     description: OmO, the oh-my-openagent coding agent, in a browser terminal behind
       a login, with its home directory on a volume and models from an OpenAI-compatible
       gateway
@@ -8731,7 +8764,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 5.1.70
-    created: "2027-01-01T16:03:45.643722596Z"
+    created: "2027-01-02T16:25:49.030384Z"
     description: OmO, the oh-my-openagent coding agent, in a browser terminal behind
       a login, with its home directory on a volume and models from an OpenAI-compatible
       gateway
@@ -8764,7 +8797,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 5.1.70
-    created: "2027-01-01T16:03:47.560466134Z"
+    created: "2027-01-02T16:25:50.771786Z"
     description: OmO, the oh-my-openagent coding agent, in a browser terminal behind
       a login, with its home directory on a volume and models from an OpenAI-compatible
       gateway
@@ -8796,7 +8829,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:07:13.551753336Z"
+    created: "2027-01-02T16:28:59.943245Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 18bf82b57159256dd2f72ea42cd2e6afe903825b6d718b61427cb9151df1937f
@@ -8822,7 +8855,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:07:25.205445172Z"
+    created: "2027-01-02T16:29:09.574224Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 4cd35b25534fd3827a5f03b1365b9381c33a201f597e429fda2a225a54e39358
@@ -8848,7 +8881,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:07:48.228843848Z"
+    created: "2027-01-02T16:29:29.699993Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 6c742fbe39006351ce574e872e4946683a4875cd4b15dfca80badaaf959280a4
@@ -8874,7 +8907,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:08:16.076782685Z"
+    created: "2027-01-02T16:29:50.425457Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 66a1c2cda85e1a7c4064009c785dac097383498ee45eb28d4fa92523b66288db
@@ -8900,7 +8933,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:08:17.076673279Z"
+    created: "2027-01-02T16:29:51.253303Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 0b81b8abf1dec23a30410c71bc9cc5aa9b88075f5593577e63709c4b884c2cc6
@@ -8926,7 +8959,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:08:18.002368912Z"
+    created: "2027-01-02T16:29:52.417494Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: 61fdc2ed6882612630d8da3914814eafdde0d58e1b397ac6f483237e572f500c
@@ -8952,7 +8985,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 3.8.49
-    created: "2027-01-01T16:08:18.996910048Z"
+    created: "2027-01-02T16:29:53.346625Z"
     description: Self-hosted AI proxy that routes LLM requests to many providers through
       one endpoint
     digest: bdb19c8d5b028e55c462d885935ecc49a5ed3868b6a99899c68b4048d60e736b
@@ -8981,7 +9014,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:02:31.693913865Z"
+    created: "2027-01-02T16:24:41.76767Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9016,7 +9049,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:02:43.394732938Z"
+    created: "2027-01-02T16:24:52.593797Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9051,7 +9084,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:02:47.809994879Z"
+    created: "2027-01-02T16:24:56.57958Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9086,7 +9119,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:03:19.082323148Z"
+    created: "2027-01-02T16:25:24.412815Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9121,7 +9154,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:03:22.585347399Z"
+    created: "2027-01-02T16:25:27.745198Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: ff4a03e0e908f66938461c31665df5cbe1b4583400154885b5c922839248dab2
@@ -9151,7 +9184,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:03:28.693635388Z"
+    created: "2027-01-02T16:25:33.963744Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 35c19d7d4163317eaa7a6b9ee64071dd1814a37373949a33db01538a27d56301
@@ -9181,7 +9214,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:03:43.636623904Z"
+    created: "2027-01-02T16:25:46.980486Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: f3cc6f877d375b67ab248353a4ac1ddfc0c4437b95fd0ca66d93976fdefc8074
@@ -9211,7 +9244,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:03:57.237222227Z"
+    created: "2027-01-02T16:25:59.332314Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 495d8f712c383e49f2f26096d39d6a14b61e55eb1b408c796475fade24b90f66
@@ -9241,7 +9274,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:04:37.026999805Z"
+    created: "2027-01-02T16:26:36.989157Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 562849b1bf3ffb946cc48182ee2064ade5c74736693af4178640439335576ac8
@@ -9271,7 +9304,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:05:10.802844278Z"
+    created: "2027-01-02T16:27:07.61259Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 434c2b1eb1e3e8e410343578d03ba45baad741c3bce49ebc61ce7fd5c15d270c
@@ -9301,7 +9334,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:05:13.755600107Z"
+    created: "2027-01-02T16:27:10.141677Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 778af891471f1c4c3571da49eb84dd06f0692fc13eecc9413bcdc622b32c9fb8
@@ -9331,7 +9364,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:05:27.329178157Z"
+    created: "2027-01-02T16:27:22.513393Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: aa843306e04029085ef2353e684edc65451e1a532268f3d780c4dc011e87a9cb
@@ -9359,7 +9392,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:05:58.477697829Z"
+    created: "2027-01-02T16:27:50.772526Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 09106e961b17ee06ee6d0f3efb39eb7171084d1124c16ed165cfc2a8771e50ef
@@ -9387,7 +9420,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:08.247998033Z"
+    created: "2027-01-02T16:27:59.791799Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 823d11476eafa33e6a54005d45b3bbe55bc92ebdb874e6d04b450ba4fa984f59
@@ -9415,7 +9448,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:11.987774367Z"
+    created: "2027-01-02T16:28:03.943854Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: f6f65f840727ebf4aa244e3035d03b2b3e2c0a04513161b54f1bf9ce9eaa5080
@@ -9443,7 +9476,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:16.723486097Z"
+    created: "2027-01-02T16:28:08.349188Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 7f6ffde5a12a1c311219f5b38f4c923937eca4ee487542f0abba424651ab2dd4
@@ -9471,7 +9504,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:17.916761875Z"
+    created: "2027-01-02T16:28:09.210905Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 66be64a248644de46eaa92cfbb90b6ab239c3ba542623e5cb0e9ade1ffd5af1e
@@ -9499,7 +9532,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:21.684671303Z"
+    created: "2027-01-02T16:28:12.902347Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 04055c1fd6262cfaac448826230bd8fa361e70b89a1656a16970c3bb0efcf2b6
@@ -9527,7 +9560,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:28.381846516Z"
+    created: "2027-01-02T16:28:19.812994Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 9143982ca4968cc4fa38034617d0b3e4a29b0b1bb9c2e06ed3d755eb07de335d
@@ -9555,7 +9588,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:41.647231536Z"
+    created: "2027-01-02T16:28:31.115693Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: ccb018aac530a9514525666f338850c49f7ed43748530d4f2e4703d2c6781187
@@ -9583,7 +9616,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:44.486647272Z"
+    created: "2027-01-02T16:28:33.764818Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: f4c267b1c2a069a335f52af76ae74644950d931005d1521acb3ab557d7b9e90f
@@ -9611,7 +9644,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:47.323871363Z"
+    created: "2027-01-02T16:28:36.418286Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 466f07dd1abc6900a91f9597db5967d7d666682b3f45c2b84253f63bc2f3296b
@@ -9639,7 +9672,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:50.278679977Z"
+    created: "2027-01-02T16:28:39.154499Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: ba7dbf69e27c7c6b5a7bccf79ec3f6300f53f9019d00d1aa9703cfb142eb63da
@@ -9667,7 +9700,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:53.537254253Z"
+    created: "2027-01-02T16:28:42.081492Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: cb3a82a4c11a46585ba86a2cfa5f1b33670bb586a9c417c4fb5ab1ea1c77ef6f
@@ -9695,7 +9728,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:54.452338434Z"
+    created: "2027-01-02T16:28:43.107812Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: e854bfb439e443765338fb0ec2d8c58d66a2aba683cb6f0dd0b92fb0fd27b41a
@@ -9723,7 +9756,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.1.1
-    created: "2027-01-01T16:06:59.494417618Z"
+    created: "2027-01-02T16:28:47.603267Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 4a5d02e15986c52a50ae2f29a534fd40143f5b1c56ea9349b4c9660eaf83ff5a
@@ -9751,7 +9784,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:01.33920352Z"
+    created: "2027-01-02T16:28:49.240728Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 144c0170b91075a26e8da3af4b7f3d12a142f14849707a8590644cddde1128e1
@@ -9779,7 +9812,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:03.351932958Z"
+    created: "2027-01-02T16:28:50.983701Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 66e9709f1f74e3c2cf037a35ed24407d1a7004b5920d9d7396c2b00606e5f826
@@ -9807,7 +9840,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:04.259241222Z"
+    created: "2027-01-02T16:28:51.78987Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 30b76a1ef4d27125f3d824c846a8940470a6e430368878b3158b60d6f363c4e0
@@ -9835,7 +9868,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:06.535389377Z"
+    created: "2027-01-02T16:28:53.73264Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 17f4bc86543f29bda825e841e2b7de1f6c672b2b67025b0be191f1090ed33b9f
@@ -9863,7 +9896,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:08.531784758Z"
+    created: "2027-01-02T16:28:55.487821Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: 99f72d4425b8750113b871b683b90ba1ddf9d4062769dc4c6458b94832e06716
@@ -9891,7 +9924,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.19.3
-    created: "2027-01-01T16:07:09.473694068Z"
+    created: "2027-01-02T16:28:56.319989Z"
     description: Personal OpenCode coding agent with a browser UI behind a login,
       reachable by other agents over A2A
     digest: e5e0ed09c36ea67cd2ee9b56b90c7d078f0985be6dc43b54c29db0cc79446bce
@@ -9922,7 +9955,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.60.0
-    created: "2027-01-01T16:02:23.478005006Z"
+    created: "2027-01-02T16:24:34.002856Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9956,7 +9989,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.48.0
-    created: "2027-01-01T16:02:42.464542485Z"
+    created: "2027-01-02T16:24:51.756863Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -9990,7 +10023,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.48.0
-    created: "2027-01-01T16:02:45.959914409Z"
+    created: "2027-01-02T16:24:54.956909Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -10024,7 +10057,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.42.0
-    created: "2027-01-01T16:03:20.917573329Z"
+    created: "2027-01-02T16:25:26.043275Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -10058,7 +10091,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.42.0
-    created: "2027-01-01T16:03:23.487111132Z"
+    created: "2027-01-02T16:25:28.512667Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 901eaf56e9a32da3e848ad10e6a52098806446ebf8aa4b5d4a4b9a82099adc88
@@ -10087,7 +10120,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.42.0
-    created: "2027-01-01T16:03:30.498431058Z"
+    created: "2027-01-02T16:25:35.682466Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 8aa3ea0e60940f719aa8d8d2aa4baaba5e5b4aae60937b5b54a9c44be8f73dac
@@ -10116,7 +10149,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.42.0
-    created: "2027-01-01T16:03:32.41080107Z"
+    created: "2027-01-02T16:25:37.383697Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 277d4985e2ddbf8653df9223741b54c7ac9e8312817fe7fef704963cf50fee50
@@ -10145,7 +10178,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:03:35.82106481Z"
+    created: "2027-01-02T16:25:40.027857Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 8f3568a45db55a5e242c1e5048f4adc3d21e4e7068650769d57fc5e7f6b53d25
@@ -10174,7 +10207,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:04:04.920455939Z"
+    created: "2027-01-02T16:26:06.447147Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: cd44dff42109e8a45fbe00ab445b85dfe55baaa19970aa6ec2a15838d5c81fe3
@@ -10203,7 +10236,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:04:06.739445216Z"
+    created: "2027-01-02T16:26:08.890364Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 0f2efbef735054492353570057ee83e4887282e6607fc2787b79e9c75b0b7f28
@@ -10232,7 +10265,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:04:08.226667515Z"
+    created: "2027-01-02T16:26:09.707879Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: ac467b8b534a62c187be75783b87aa9d5e0edd3d85dc671329aece7f8cc05d5a
@@ -10261,7 +10294,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:04:11.143309411Z"
+    created: "2027-01-02T16:26:12.471263Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 4588656a211edcd40d49a9c067b6aaefe52639d7b66a4cd528b4852b9ee1a552
@@ -10290,7 +10323,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.38.0
-    created: "2027-01-01T16:04:13.344298009Z"
+    created: "2027-01-02T16:26:14.221008Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 11c70443dfef44c5caf686107230a54d7e4a46ef1de271441f9ed7bc4b8f143c
@@ -10319,7 +10352,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:04:15.297798274Z"
+    created: "2027-01-02T16:26:16.173418Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 8e6443562e5c847691491ced7b2150e08a13ed21b29cbde7ba92408ce1411697
@@ -10348,7 +10381,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:04:27.345803115Z"
+    created: "2027-01-02T16:26:28.188205Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: eaca94b428daef65af68615e93b7fce44f7fabdbdf7886ab4b83dd0abd687da7
@@ -10377,7 +10410,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:04:40.84899288Z"
+    created: "2027-01-02T16:26:40.663139Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 5f8b61c27aa5eab2bcf1b821fb66d68a67aef007ea3268e7f74b56341b96f33c
@@ -10406,7 +10439,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:04:50.447446378Z"
+    created: "2027-01-02T16:26:49.546502Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 603cb880b4cbaf22ac0490183dd329b17b517f57ebbb60860fdf404ea704f4b4
@@ -10435,7 +10468,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:07.815340469Z"
+    created: "2027-01-02T16:27:04.907955Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 3b1dcbf7bda72b4d240c1ef0f42a419e6777a3ad9a31106ba4be80f2e74de0c5
@@ -10464,7 +10497,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:08.685726836Z"
+    created: "2027-01-02T16:27:05.881316Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 16e4302fd6b2719833da64d62a182de6dc0674070359a04d41ef448fc492af91
@@ -10493,7 +10526,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:11.676369659Z"
+    created: "2027-01-02T16:27:08.509692Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: adf3b103f703dc10fa2071c3744f9dee9eec218dfa108350073a089cc7ab4638
@@ -10522,7 +10555,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:12.61023067Z"
+    created: "2027-01-02T16:27:09.334549Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 58489be4d319cf5350e7c0c1e2dd4a7eb5c80bc7199a5707bf242397c073a521
@@ -10551,7 +10584,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:15.629286738Z"
+    created: "2027-01-02T16:27:11.986003Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 97e6f401df831445843ab1eaf6f3ef060a4e98c534f7ea79db6f1a59fa1d5a2a
@@ -10580,7 +10613,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.34.0
-    created: "2027-01-01T16:05:16.558044177Z"
+    created: "2027-01-02T16:27:12.873305Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 7aca510809f62e832231a39c264409670858060713841c7b3d00dcb6cef531bc
@@ -10609,7 +10642,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:05:17.50696003Z"
+    created: "2027-01-02T16:27:13.684886Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 82f5973b8c36922a1c34ddc1239d35a3dc64b8adf54bf342f0166acbc65b60a7
@@ -10638,7 +10671,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:05:26.440348938Z"
+    created: "2027-01-02T16:27:21.602737Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 7894cc915ffa7cbe689b8af53da865c70abfd09bc528366b19c1389a9fee0b3c
@@ -10665,7 +10698,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:05:56.510836785Z"
+    created: "2027-01-02T16:27:48.972273Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 7056eaefe01b4565e38200dbfdddf1e9fb1a6fed56e9d0bc3ec68ed46634cc9b
@@ -10692,7 +10725,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:05:57.497031957Z"
+    created: "2027-01-02T16:27:49.80826Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: c090a4dd1eba934e22de18a1134a6dc55c2ccf2c60d07eea4aabfb1c63e832cd
@@ -10719,7 +10752,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:05:59.319562015Z"
+    created: "2027-01-02T16:27:51.643252Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: adcaae20f7ba492ad977f214e72bb9e20c99a9288497963c820984c04dcd6af9
@@ -10746,7 +10779,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:03.569635345Z"
+    created: "2027-01-02T16:27:55.079378Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 54710a896141f74f0bc651880154936b7b892b78fb07e6ca7ba9194e39580f42
@@ -10773,7 +10806,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:07.380151753Z"
+    created: "2027-01-02T16:27:58.890485Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 8a14130641c87e353f1028d9a2676947b3d385ae008d6eee5c0b9568a80f4b17
@@ -10800,7 +10833,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:11.092710035Z"
+    created: "2027-01-02T16:28:03.123088Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: bfc46ebf426358d06969d8e14e6470564790bf7a485d3cf4687f90b714b1d337
@@ -10827,7 +10860,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:13.010873575Z"
+    created: "2027-01-02T16:28:04.801894Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 75236a26b53f9a018c9b106037d09f02a60cf5320f535df26a022fa1188a5f25
@@ -10854,7 +10887,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:13.954794223Z"
+    created: "2027-01-02T16:28:05.664743Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 6d8f3a111f4fd65cabf4ce14317cbc4bd3630fc6ab6a11b4ea9d5705b16f09ec
@@ -10881,7 +10914,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:15.80521116Z"
+    created: "2027-01-02T16:28:07.371942Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 5f5fc7af645c9dba4d36f6c7c32e8756db335f1fff86d613cb804558e7850d03
@@ -10908,7 +10941,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:20.795097852Z"
+    created: "2027-01-02T16:28:11.986359Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 46d42e2a3ee095ecd4804212f1f5ad5bdbb07c070d341adfe8e960cadf01d514
@@ -10935,7 +10968,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:23.713371419Z"
+    created: "2027-01-02T16:28:14.737223Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 956ad54b245ed4540c224277c7dbbfaf4093572b9e7da92b94bbed68e350c71d
@@ -10962,7 +10995,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:24.601061358Z"
+    created: "2027-01-02T16:28:15.573255Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: d01f84c85d8a85b2eafd0a6718c83e54dd20f3cbb3e88f69744545a8998e14fe
@@ -10989,7 +11022,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:25.495230951Z"
+    created: "2027-01-02T16:28:16.495211Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 2254971f0f7a7ef6a82b4d614e1b84a6771800c4a11d9de19f11826afde88885
@@ -11016,7 +11049,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:27.471536671Z"
+    created: "2027-01-02T16:28:18.924582Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 149f108112750660c56af74082a75f72b47d9b8cdce7728fd4e9b6913c4f8f79
@@ -11043,7 +11076,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:33.116564594Z"
+    created: "2027-01-02T16:28:24.108247Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 242a2da5ea779ec2b84a206de07f3e63cf245427942cf7c0038abd005e474d44
@@ -11070,7 +11103,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.33.0
-    created: "2027-01-01T16:06:37.256705158Z"
+    created: "2027-01-02T16:28:27.602235Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: d96d49c6d72a716ce2a648e589c6d351e9f227ad3b5c871c3c20234e686449d5
@@ -11097,7 +11130,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.30.0
-    created: "2027-01-01T16:06:38.440505627Z"
+    created: "2027-01-02T16:28:28.555387Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: c1572a260f65403d5764d052732440229548eb22a8fd1794500a71a4bb3f6c61
@@ -11124,7 +11157,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.30.0
-    created: "2027-01-01T16:06:40.667232819Z"
+    created: "2027-01-02T16:28:30.215144Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: ad905d8f9dd38b651bf02cf3c41ef00c356074961ea5e33d57bacf4a2f721cc6
@@ -11151,7 +11184,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.30.0
-    created: "2027-01-01T16:06:43.57237985Z"
+    created: "2027-01-02T16:28:32.903169Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: 930c8552a5ca9a76ee614cedcca4b80c5fed4d3d676b1821e84cd337cf61215f
@@ -11178,7 +11211,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.25.0
-    created: "2027-01-01T16:06:45.424355408Z"
+    created: "2027-01-02T16:28:34.783624Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: de9138f1d107592ae9416e67e67694b05c3303813811b31e1df337f2834607dd
@@ -11205,7 +11238,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.25.0
-    created: "2027-01-01T16:06:46.350046528Z"
+    created: "2027-01-02T16:28:35.639881Z"
     description: Shared OpenHands Agent Canvas coding agent with a browser UI behind
       an OpenShift login
     digest: a1ad209edbcd5b0334a9a87f4fea4297efab6f27534aa945df1deedd54c9c4af
@@ -11235,7 +11268,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:03:18.095634186Z"
+    created: "2027-01-02T16:25:23.621602Z"
     dependencies:
     - condition: mcp-playwright.enabled
       name: mcp-playwright
@@ -11269,7 +11302,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:03:27.898544372Z"
+    created: "2027-01-02T16:25:33.034307Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 2f5021c3a1c420c2da269095a0fb0307b9305a233e55629f9775ccd8ccc4e7e1
@@ -11298,7 +11331,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:04:39.905171111Z"
+    created: "2027-01-02T16:26:39.823409Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: e7deadeb61acfb13299a94607a1b24156c235d9e31bf572438518c6f79ef6353
@@ -11327,7 +11360,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:05:25.450061799Z"
+    created: "2027-01-02T16:27:20.66122Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: e14140267b6b8ab9b2ad9dc27f79b2dd9f85865ccc584a903faa13f01718e0b5
@@ -11354,7 +11387,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:06.43073521Z"
+    created: "2027-01-02T16:27:58.046983Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: e5acd329dcc06adefa2f721fd7f478cb4fc946a703f285957cd14fdeff2951ce
@@ -11381,7 +11414,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:10.194426761Z"
+    created: "2027-01-02T16:28:01.741482Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 0302963996fe86e4895d31e3d0cd69c717163d10787e9fd9846d0b7c966ca2f8
@@ -11408,7 +11441,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:14.802350837Z"
+    created: "2027-01-02T16:28:06.461958Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 1b30e4aacf1537c2a7581554d54edde760751b42933547fcc63e7f1c694abf44
@@ -11435,7 +11468,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:19.8293983Z"
+    created: "2027-01-02T16:28:11.151212Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 913954872a679794ff43c757ac6c0a54163160fa406cae2fedbe07aca19a0e15
@@ -11462,7 +11495,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:31.203552293Z"
+    created: "2027-01-02T16:28:22.397817Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 9713a269136bf3964cfff2e505b8889a1601951fac68af2777f310c1f828f54c
@@ -11489,7 +11522,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:39.723250024Z"
+    created: "2027-01-02T16:28:29.359798Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: b909e802517536dcaf68c21c81f6fd86065a4d00c11dc57229ab48e1665dcad4
@@ -11516,7 +11549,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:42.623948446Z"
+    created: "2027-01-02T16:28:32.027171Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 169cf7ccd708e01a2a98d04a9ec7a73bd31e408ce9a932cd2805d01e506b4ac7
@@ -11543,7 +11576,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:48.292935047Z"
+    created: "2027-01-02T16:28:37.251769Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 9a7da19cac990335f07ae6e454b4b332a1e8d0e28115cf01af2dd0b1f491bc26
@@ -11570,7 +11603,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:06:49.267574473Z"
+    created: "2027-01-02T16:28:38.359964Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: 2cd98b669ac0a31b952ccdacb531c992ff3fe261721905228fd7887cd5af7d52
@@ -11597,7 +11630,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 0.12.3
-    created: "2027-01-01T16:07:07.512256008Z"
+    created: "2027-01-02T16:28:54.602983Z"
     description: Personal Open WebUI chat for one person behind the OpenShift login,
       with models from an OpenAI-compatible gateway
     digest: b3432ccdff7d91c8715e3a49471a13c4bd4360551d239a5fa2609467630761f9
@@ -11625,7 +11658,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v0.0.83
-    created: "2027-01-01T16:07:05.518108896Z"
+    created: "2027-01-02T16:28:52.666857Z"
     description: Playwright MCP server (headless Chromium browser tools for AI agents)
       for one team, discovered by an MCP gateway
     digest: 84dbf3e5143caf708092e66549ca0aab03bfa4be147a5c620f4b815fb46a8fe6
@@ -11655,7 +11688,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2.25.3
-    created: "2027-01-01T16:03:52.155634615Z"
+    created: "2027-01-02T16:25:55.164967Z"
     description: Postiz social media scheduler (LinkedIn, Facebook, Instagram, Reddit,
       X, Threads, Bluesky and more) with its MCP server for AI agents, a PostgreSQL
       database, a Valkey store and a Temporal workflow server
@@ -11684,7 +11717,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v1.19.2
-    created: "2027-01-01T16:06:55.376089879Z"
+    created: "2027-01-02T16:28:43.925188Z"
     description: Qdrant vector database with optional memory tools for AI agents (mcp-server-qdrant)
       in the release namespace, protected by an API key
     digest: 206b52cd433a72886dce4e1dd3c9360ad7f406348c68a7751355d7711496a8ea
@@ -11712,7 +11745,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v1.19.2
-    created: "2027-01-01T16:06:56.499479483Z"
+    created: "2027-01-02T16:28:44.855146Z"
     description: Qdrant vector database with optional memory tools for AI agents (mcp-server-qdrant)
       in the release namespace, protected by an API key
     digest: f4fc7913231aa2267bd118ab66af1dbd9c5fa99882326f9fe17c9d23e98957ea
@@ -11740,7 +11773,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v1.19.2
-    created: "2027-01-01T16:06:57.521494889Z"
+    created: "2027-01-02T16:28:45.762968Z"
     description: Qdrant vector database with optional memory tools for AI agents (mcp-server-qdrant)
       in the release namespace, protected by an API key
     digest: 07d5afe776b860c3d63f3999b612de8d481280cc8f487990c636651cb36549d8
@@ -11768,7 +11801,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: v1.19.2
-    created: "2027-01-01T16:06:58.448195783Z"
+    created: "2027-01-02T16:28:46.694429Z"
     description: Qdrant vector database for agents and RAG workloads in the release
       namespace, protected by an API key
     digest: 908c7235e378376b96e186044927df657e8375512131c7a0709c77624c00c0ee
@@ -11799,7 +11832,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2026.11.19-368baa340
-    created: "2027-01-01T16:02:44.168328933Z"
+    created: "2027-01-02T16:24:53.38407Z"
     description: SearXNG private metasearch for one team, with web search tools for
       AI agents (mcp-searxng) discovered by an MCP gateway
     digest: c5857d8a4260a86ca39a0896452086a7cc9dac65311f40a87e2a8644a88540d6
@@ -11831,7 +11864,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 2026.11.19-368baa340
-    created: "2027-01-01T16:03:12.326923127Z"
+    created: "2027-01-02T16:25:18.257168Z"
     description: SearXNG private metasearch for one team, with web search tools for
       AI agents (mcp-searxng) discovered by an MCP gateway
     digest: 25ced3fd4ad4422f2661f1b8262ac04d2847633ea4adcd5c623e44b13aa8c19e
@@ -11864,7 +11897,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.37.3
-    created: "2027-01-01T16:04:28.485297498Z"
+    created: "2027-01-02T16:26:29.047375Z"
     description: Vaultwarden password manager, a server for the Bitwarden apps and
       browser extensions
     digest: db50480b5087dafb026076d8e4a8cbb7062693872acb804fb3d9bd15c171ba86
@@ -11891,7 +11924,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.37.3
-    created: "2027-01-01T16:07:12.642864517Z"
+    created: "2027-01-02T16:28:59.104003Z"
     description: Vaultwarden password manager, a server for the Bitwarden apps and
       browser extensions
     digest: 1dc6dbabecdaf77164dbdad56c868024cfc538f4f020db8e240aa5090bea7ec8
@@ -11918,7 +11951,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.37.3
-    created: "2027-01-01T16:07:24.106403258Z"
+    created: "2027-01-02T16:29:08.71258Z"
     description: Vaultwarden password manager, a server for the Bitwarden apps and
       browser extensions
     digest: 19bec25fc3afc3cd2e7c9c5d19dc140aa9abb69a56db616fd6557e1b799e30be
@@ -11945,7 +11978,7 @@ entries:
       charts.openshift.io/provider: GRN.CLOUD B.V.
     apiVersion: v2
     appVersion: 1.37.3
-    created: "2027-01-01T16:07:47.20351794Z"
+    created: "2027-01-02T16:29:28.804019Z"
     description: Vaultwarden password manager, a server for the Bitwarden apps and
       browser extensions
     digest: b01316118763caecf7808d77af70bdc4eed8907e10387a513c47459d5686dff2
@@ -11972,7 +12005,7 @@ entries:
       charts.openshift.io/provider: Hoolia B.V.
     apiVersion: v2
     appVersion: 1.37.3
-    created: "2027-01-01T16:08:03.445461019Z"
+    created: "2027-01-02T16:29:41.317912Z"
     description: Vaultwarden password manager, a server for the Bitwarden apps and
       browser extensions
     digest: 63951a3c56acb2ef2e8fffbcb9a270e4dbe51bd7c948666a46a54b7ba81de83a
@@ -11994,4 +12027,4 @@ entries:
     urls:
     - https://github.com/hoolia/apps.openshift.eu/releases/download/vaultwarden-0.1.0/vaultwarden-0.1.0.tgz
     version: 0.1.0
-generated: "2027-01-01T16:08:18.995839449Z"
+generated: "2027-01-02T16:29:53.346244Z"
